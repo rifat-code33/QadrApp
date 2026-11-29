@@ -60,6 +60,7 @@
     .app-section h2 {
       background: linear-gradient(110deg, #ffffff 18%, var(--accent) 48%, #fde68a 62%, #ffffff 85%);
       background-size: 220% auto;
+      background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       animation: titleShimmer 5.6s linear infinite;
@@ -107,6 +108,7 @@
     .dynamic-title-glow {
       background: linear-gradient(110deg, #ffffff 20%, var(--accent) 48%, #ffffff 78%);
       background-size: 220% auto;
+      background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       animation: titleShimmer 4.5s linear infinite;
@@ -230,6 +232,7 @@
       line-height: 1.75;
       letter-spacing: 0.01em;
       background: linear-gradient(135deg, #ffffff 12%, var(--accent) 52%, #f8fafc 88%);
+      background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       opacity: 0.19;
@@ -299,6 +302,7 @@
       font-weight: 700;
       background: linear-gradient(110deg, #f1f5f9 12%, #ffffff 45%, var(--accent) 56%, #fde68a 68%, #f1f5f9 88%);
       background-size: 220% auto;
+      background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       animation: titleShimmer 5s linear infinite;
@@ -422,6 +426,7 @@
     .nav-text-shimmer {
       background: linear-gradient(110deg, #f8fafc 22%, #ffffff 46%, var(--accent) 56%, #fde68a 66%, #f8fafc 85%);
       background-size: 220% auto;
+      background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       animation: titleShimmer 3.8s linear infinite;
@@ -1071,7 +1076,7 @@
   </div>
 
   <!-- Main App Shell -->
-  <div class="relative z-10 flex flex-col lg:flex-row min-h-screen max-w-[1440px] mx-auto">
+  <div class="relative z-10 flex flex-col lg:flex-row min-h-screen max-w-360 mx-auto">
 
     <!-- Desktop Sidebar Navigation -->
     <aside class="hidden lg:flex lg:flex-col lg:w-72 shrink-0 p-5 border-r border-white/10 bg-black/30 backdrop-blur-xl sticky top-0 h-screen">
@@ -1087,7 +1092,7 @@
       </div>
 
       <!-- User Profile Mini Badge -->
-      <div id="sidebarUserBadge" class="mt-4 p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2">
+      <div id="sidebarUserBadge" class="mt-4 p-3 rounded-2xl bg-white/3 border border-white/10 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 overflow-hidden">
           <div class="w-9 h-9 rounded-full accent-bg text-slate-950 font-bold flex items-center justify-center shrink-0" id="userAvatarInitial">
             G
@@ -1097,13 +1102,13 @@
             <p id="sidebarUserMeta" class="text-[11px] text-amber-300/90 truncate">গেস্ট মোড • লোকাল স্টোরেজ</p>
           </div>
         </div>
-        <button id="sidebarAuthBtn" onclick="switchSection('auth')" title="প্রোফাইল নাম" class="btn-bubble shrink-0 text-xs px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/25 to-amber-500/25 hover:from-emerald-500/35 hover:to-amber-500/35 border border-emerald-400/50 text-white font-bold transition">
+        <button id="sidebarAuthBtn" onclick="switchSection('auth')" title="প্রোফাইল নাম" class="btn-bubble shrink-0 text-xs px-3 py-1.5 rounded-xl bg-linear-to-r from-emerald-500/25 to-amber-500/25 hover:from-emerald-500/35 hover:to-amber-500/35 border border-emerald-400/50 text-white font-bold transition">
           নাম সেভ
         </button>
       </div>
 
       <!-- App-Wide Language Switcher (বাংলা / English) -->
-      <div class="mt-3 p-2.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2">
+      <div class="mt-3 p-2.5 rounded-2xl bg-white/3 border border-white/10 flex items-center justify-between gap-2">
         <span id="sidebarLangLabel" class="text-xs font-semibold text-slate-300 pl-1">🌐 ভাষা / Language</span>
         <div class="inline-flex p-1 rounded-xl bg-black/50 border border-white/15">
           <button type="button" onclick="setAppUiLanguage('bn')" id="deskLangBnBtn" class="btn-bubble px-2.5 py-1 rounded-lg text-xs font-extrabold accent-bg text-slate-950 transition">বাংলা</button>
@@ -1119,7 +1124,7 @@
         <span id="sidebarSoundText">সাউন্ড ও ভাইব্রেশন</span>
         <button id="globalSoundBtn" onclick="toggleGlobalSound()" class="btn-bubble sound-active px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-semibold flex items-center gap-2 shadow-[0_0_15px_rgba(16,185,129,0.2)] transition">
           <span id="globalSoundIcon" class="text-sm">🔊</span>
-          <span class="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
+          <span class="inline-flex items-end gap-0.5 h-3.5" aria-hidden="true">
             <span class="eq-bar"></span>
             <span class="eq-bar"></span>
             <span class="eq-bar"></span>
@@ -1130,7 +1135,7 @@
     </aside>
 
     <!-- Mobile Top Header & Horizontal Section Scroller -->
-    <header class="lg:hidden sticky top-0 z-40 bg-[#090a0f]/85 backdrop-blur-xl border-b border-white/10">
+    <header class="lg:hidden sticky top-0 z-40 bg-cosmic/85 backdrop-blur-xl border-b border-white/10">
       <div class="flex items-center justify-between px-4 py-3 gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-xl accent-soft-bg border accent-border flex items-center justify-center text-xl font-arabic accent-text arabic-glow-pulse shrink-0">
@@ -1143,7 +1148,7 @@
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <!-- Mobile Language Switcher (বাংলা / EN) -->
-          <div class="inline-flex p-0.5 rounded-full bg-white/[0.06] border border-white/15">
+          <div class="inline-flex p-0.5 rounded-full bg-white/6 border border-white/15">
             <button type="button" onclick="setAppUiLanguage('bn')" id="mobLangBnBtn" class="btn-bubble px-2 py-1 rounded-full text-[11px] font-extrabold accent-bg text-slate-950 transition">বাং</button>
             <button type="button" onclick="setAppUiLanguage('en')" id="mobLangEnBtn" class="btn-bubble px-2 py-1 rounded-full text-[11px] font-bold text-slate-300 transition">EN</button>
           </div>
@@ -1151,7 +1156,7 @@
           <!-- Dynamic Animated Sound Button -->
           <button id="mobileSoundBtn" onclick="toggleGlobalSound()" aria-label="সাউন্ড চালু বা বন্ধ করুন" class="btn-bubble sound-active relative px-3 py-2 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.22)] flex items-center gap-1.5 transition-all duration-300">
             <span id="mobileSoundIcon" class="text-sm leading-none">🔊</span>
-            <span class="inline-flex items-end gap-[2px] h-3.5" aria-hidden="true">
+            <span class="inline-flex items-end gap-0.5 h-3.5" aria-hidden="true">
               <span class="eq-bar"></span>
               <span class="eq-bar"></span>
               <span class="eq-bar"></span>
@@ -1159,7 +1164,7 @@
           </button>
 
           <!-- Dynamic Guest Mode Profile Pill Button -->
-          <button id="mobileHeaderAuthBtn" onclick="switchSection('auth')" class="btn-bubble guest-pill-animate px-3.5 py-2 rounded-full bg-gradient-to-r from-emerald-500/25 via-teal-500/20 to-amber-500/25 border border-emerald-400/65 text-xs font-extrabold text-white flex items-center gap-1.5 transition-all duration-300">
+          <button id="mobileHeaderAuthBtn" onclick="switchSection('auth')" class="btn-bubble guest-pill-animate px-3.5 py-2 rounded-full bg-linear-to-r from-emerald-500/25 via-teal-500/20 to-amber-500/25 border border-emerald-400/65 text-xs font-extrabold text-white flex items-center gap-1.5 transition-all duration-300">
             <span id="mobileHeaderAuthIcon" class="text-sm leading-none">👤</span>
             <span id="mobileHeaderAuthText" class="nav-text-shimmer tracking-wide">গেস্ট মোড</span>
           </button>
@@ -1192,14 +1197,14 @@
 
           <div class="space-y-5 max-w-md mx-auto mt-6">
             <!-- Guest Mode Custom Name Save Card (localStorage: salah_guest_name) -->
-            <div id="guestNameSaveBox" class="p-4 rounded-2xl bg-white/[0.03] border border-cyan-400/30 space-y-2.5 text-left">
+            <div id="guestNameSaveBox" class="p-4 rounded-2xl bg-white/3 border border-cyan-400/30 space-y-2.5 text-left">
               <div class="flex items-center justify-between gap-2">
                 <label for="guestNameInput" class="text-xs sm:text-sm font-bold text-cyan-200">👤 আপনার নাম সেভ করুন (ঐচ্ছিক)</label>
                 <span id="guestSavedStatusBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-semibold">✓ সংরক্ষিত</span>
               </div>
               <div class="flex items-center gap-2">
                 <input id="guestNameInput" type="text" placeholder="আপনার নাম লিখুন..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-cyan-400" />
-                <button type="button" onclick="saveGuestName()" class="btn-bubble shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md">
+                <button type="button" onclick="saveGuestName()" class="btn-bubble shrink-0 px-4 py-2.5 rounded-xl bg-linear-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md">
                   সেভ করুন
                 </button>
               </div>
@@ -1351,25 +1356,25 @@
         <div class="glass-card p-6 space-y-4">
           <h3 class="text-lg sm:text-xl font-bold text-white">📖 নামাজের প্রয়োজনীয় তাসবিহ ও দোয়াসমূহ</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-            <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+            <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
               <span class="font-bold text-sky-300 block">১. সানা (তাকবিরে তাহরিমার পর)</span>
               <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ وَتَبَارَكَ اسْمُكَ وَتَعَالَى جَدُّكَ وَلَا إِلَهَ غَيْرُكَ</p>
               <p class="text-slate-300"><strong>উচ্চারণ:</strong> সুবহানাকাল্লাহুম্মা ওয়া বিহামদিকা ওয়া তাবারাকাসমুকা ওয়া তাআলা জাদ্দুকা ওয়া লা ইলাহা গাইরুক।</p>
             </div>
 
-            <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+            <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
               <span class="font-bold text-sky-300 block">২. রুকু ও সিজদার তাসবিহ</span>
               <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">سُبْحَانَ رَبِّيَ الْعَظِيمِ • سُبْحَانَ رَبِّيَ الْأَعْلَى</p>
               <p class="text-slate-300"><strong>রুকু:</strong> সুবহানা রাব্বিয়াল আযীম (৩ বার) • <strong>সিজদা:</strong> সুবহানা রাব্বিয়াল আ’লা (৩ বার)।</p>
             </div>
 
-            <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+            <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
               <span class="font-bold text-sky-300 block">৩. তাশাহহুদ (আত্তাহিয়্যাতু)</span>
               <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ</p>
               <p class="text-slate-300"><strong>অর্থ:</strong> সকল মৌখিক, শারীরিক ও আর্থিক ইবাদত আল্লাহর জন্য। হে নবী! আপনার ওপর শান্তি ও আল্লাহর রহমত বর্ষিত হোক...</p>
             </div>
 
-            <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+            <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
               <span class="font-bold text-sky-300 block">৪. দরুদ ইব্রাহিম ও দোয়া মাসুরা</span>
               <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ...</p>
               <p class="text-slate-300">শেষ বৈঠকে আত্তাহিয়্যাতুর পর দরুদ শরিফ ও দোয়া মাসুরা পড়ে ডানে ও বামে সালাম ফিরিয়ে নামাজ শেষ করতে হয়।</p>
@@ -1411,7 +1416,7 @@
           <!-- Giant Interactive Tap Circle -->
           <div class="relative w-52 h-52 sm:w-60 sm:h-60 mx-auto my-7 flex items-center justify-center">
             <div class="absolute inset-0 rounded-full border-2 border-amber-400/40 tasbih-ring pointer-events-none"></div>
-            <button onclick="incrementTasbih()" class="btn-bubble relative w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-gradient-to-b from-amber-500/25 to-amber-900/30 border-2 border-amber-400/70 shadow-[0_0_45px_rgba(245,158,11,0.3)] flex flex-col items-center justify-center select-none">
+            <button onclick="incrementTasbih()" class="btn-bubble relative w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-linear-to-b from-amber-500/25 to-amber-900/30 border-2 border-amber-400/70 shadow-[0_0_45px_rgba(245,158,11,0.3)] flex flex-col items-center justify-center select-none">
               <span id="tasbihCurrentCount" class="font-mono text-5xl sm:text-6xl font-extrabold text-white">০</span>
               <span id="tasbihTargetLabel" class="text-xs text-amber-200 mt-1.5 font-semibold">লক্ষ্য: ৩৩ বার</span>
               <span class="text-[11px] text-slate-300 mt-1">ট্যাপ করুন</span>
@@ -1583,7 +1588,7 @@
 
           <!-- Progress Bar -->
           <div class="w-full h-3 bg-white/10 rounded-full overflow-hidden mt-5">
-            <div id="ramadanProgressBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-300" style="width: 0%"></div>
+            <div id="ramadanProgressBar" class="h-full bg-linear-to-r from-orange-500 to-amber-400 transition-all duration-300" style="width: 0%"></div>
           </div>
 
           <!-- 30 Days Ramadan Grid -->
@@ -1618,7 +1623,7 @@
           </div>
 
           <!-- Legend for Sunnah Days (Mon/Thu & Ayyam al-Beed) -->
-          <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/10">
+          <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 bg-white/2 p-3 rounded-xl border border-white/10">
             <div class="flex flex-wrap items-center gap-4">
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span> রোজা রাখা হয়েছে
@@ -1670,7 +1675,7 @@
               <h2 class="text-2xl sm:text-3xl font-bold text-white mt-2">ওয়াক্ত রিমাইন্ডার ও বিল্ট-ইন সাউন্ড ইঞ্জিন</h2>
               <p class="text-sm text-slate-400 mt-1">কোনো এক্সটার্নাল ফাইল ছাড়াই ব্রাউজার Web Audio API দিয়ে সিন্থেসাইজড আযান বেল ও চিম সাউন্ড</p>
             </div>
-            <button onclick="testSynthesizedSound()" class="btn-bubble px-5 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-500/25 flex items-center gap-2">
+            <button onclick="testSynthesizedSound()" class="btn-bubble px-5 py-3 rounded-xl bg-linear-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-500/25 flex items-center gap-2">
               🔔 সাউন্ড প্রিভিউ শুনুন
             </button>
           </div>
@@ -1683,11 +1688,11 @@
                 <span class="text-sm font-bold text-white block">✨ কসমিক চিম (Celestial Chime)</span>
                 <span class="text-xs text-slate-300">মৃদু ও প্রশান্তিদায়ক সুর</span>
               </button>
-              <button onclick="setSoundPreset('bell')" id="preset-bell" class="p-4 rounded-xl border border-white/10 bg-white/[0.03] text-left">
+              <button onclick="setSoundPreset('bell')" id="preset-bell" class="p-4 rounded-xl border border-white/10 bg-white/3 text-left">
                 <span class="text-sm font-bold text-white block">🕌 মসজিদ বেল (Gentle Bell)</span>
                 <span class="text-xs text-slate-400">স্পষ্ট রিমাইন্ডার ঘণ্টা</span>
               </button>
-              <button onclick="setSoundPreset('soft')" id="preset-soft" class="p-4 rounded-xl border border-white/10 bg-white/[0.03] text-left">
+              <button onclick="setSoundPreset('soft')" id="preset-soft" class="p-4 rounded-xl border border-white/10 bg-white/3 text-left">
                 <span class="text-sm font-bold text-white block">💫 সফট ট্যাপ (Soft Pulse)</span>
                 <span class="text-xs text-slate-400">হালকা ক্লিক সাউন্ড</span>
               </button>
@@ -1813,7 +1818,7 @@
               </p>
 
               <div class="space-y-2.5">
-                <button type="button" onclick="useGpsForPrayerTimes()" class="w-full btn-bubble py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2">
+                <button type="button" onclick="useGpsForPrayerTimes()" class="w-full btn-bubble py-2.5 px-4 rounded-xl bg-linear-to-r from-emerald-500 to-teal-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2">
                   <span>🛰️</span>
                   <span id="settingsGpsBtnText">বর্তমান GPS লোকেশন ব্যবহার করুন</span>
                 </button>
@@ -1854,7 +1859,7 @@
                   <span class="text-xs sm:text-sm font-extrabold text-white block">হানাফি (Hanafi)</span>
                   <span class="text-[11px] text-slate-300 block mt-0.5">২ গুণ ছায়া (বাংলাদেশ স্ট্যান্ডার্ড)</span>
                 </button>
-                <button type="button" id="settingsShafiiBtn" onclick="setAsrMadhabPreference('shafii')" class="btn-bubble p-3.5 rounded-xl border border-white/10 bg-white/[0.03] text-left">
+                <button type="button" id="settingsShafiiBtn" onclick="setAsrMadhabPreference('shafii')" class="btn-bubble p-3.5 rounded-xl border border-white/10 bg-white/3 text-left">
                   <span class="text-xs sm:text-sm font-extrabold text-white block">শাফেয়ি (Shafi'i)</span>
                   <span class="text-[11px] text-slate-400 block mt-0.5">১ গুণ ছায়া (জুমহুর/মালিকি/হাম্বলি)</span>
                 </button>
@@ -1914,7 +1919,7 @@
               </p>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <button type="button" onclick="exportQadrBackupJson()" class="btn-bubble py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-extrabold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-1.5">
+                <button type="button" onclick="exportQadrBackupJson()" class="btn-bubble py-2.5 px-3.5 rounded-xl bg-linear-to-r from-purple-500 to-indigo-600 text-white font-extrabold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-1.5">
                   <span>⬇️</span>
                   <span id="settingsExportBtnText">ব্যাকআপ ডাউনলোড (JSON)</span>
                 </button>
@@ -2162,22 +2167,22 @@
         learnDuaBox.innerHTML = en
           ? `<h3 class="text-lg sm:text-xl font-bold text-white">📖 Essential Salah Tasbih & Recitations</h3>
              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">1. Sana (After Takbir Tahrimah)</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ وَتَبَارَكَ اسْمُكَ وَتَعَالَى جَدُّكَ وَلَا إِلَهَ غَيْرُكَ</p>
                  <p class="text-slate-300"><strong>Pronunciation:</strong> Subhanakallahumma wa bihamdika wa tabarakasmuka wa ta'ala jadduka wa la ilaha ghayruk.</p>
                </div>
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">2. Ruku & Sajdah Tasbih</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">سُبْحَانَ رَبِّيَ الْعَظِيمِ • سُبْحَانَ رَبِّيَ الْأَعْلَى</p>
                  <p class="text-slate-300"><strong>Ruku:</strong> Subhana Rabbiyal 'Adheem (3x) • <strong>Sajdah:</strong> Subhana Rabbiyal A'la (3x).</p>
                </div>
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">3. Tashahhud (At-Tahiyyat)</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنْ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ</p>
                  <p class="text-slate-300"><strong>Meaning:</strong> All verbal, physical, and financial worship belongs to Allah. Peace be upon you, O Prophet, and the mercy and blessings of Allah...</p>
                </div>
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">4. Durood Ibrahim & Dua Masura</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ...</p>
                  <p class="text-slate-300">In the final sitting, recite Durood Ibrahim and Dua Masura after At-Tahiyyat, then conclude Salah by turning the head right and left with Salam.</p>
@@ -2185,22 +2190,22 @@
              </div>`
           : `<h3 class="text-lg sm:text-xl font-bold text-white">📖 নামাজের প্রয়োজনীয় তাসবিহ ও দোয়াসমূহ</h3>
              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">১. সানা (তাকবিরে তাহরিমার পর)</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ وَتَبَارَكَ اسْمُكَ وَتَعَالَى جَدُّكَ وَلَا إِلَهَ غَيْرُكَ</p>
                  <p class="text-slate-300"><strong>উচ্চারণ:</strong> সুবহানাকাল্লাহুম্মা ওয়া বিহামদিকা ওয়া তাবারাকাসমুকা ওয়া তাআলা জাদ্দুকা ওয়া লা ইলাহা গাইরুক।</p>
                </div>
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">২. রুকু ও সিজদার তাসবিহ</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">سُبْحَانَ رَبِّيَ الْعَظِيمِ • سُبْحَانَ رَبِّيَ الْأَعْلَى</p>
                  <p class="text-slate-300"><strong>রুকু:</strong> সুবহানা রাব্বিয়াল আযীম (৩ বার) • <strong>সিজদা:</strong> সুবহানা রাব্বিয়াল আ’লা (৩ বার)।</p>
                </div>
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">৩. তাশাহহুদ (আত্তাহিয়্যাতু)</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنْ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ</p>
                  <p class="text-slate-300"><strong>অর্থ:</strong> সকল মৌখিক, শারীরিক ও আর্থিক ইবাদত আল্লাহর জন্য। হে নবী! আপনার ওপর শান্তি ও আল্লাহর রহমত বর্ষিত হোক...</p>
                </div>
-               <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+               <div class="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
                  <span class="font-bold text-sky-300 block">৪. দরুদ ইব্রাহিম ও দোয়া মাসুরা</span>
                  <p class="font-arabic text-xl text-white text-right leading-loose" dir="rtl">اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ...</p>
                  <p class="text-slate-300">শেষ বৈঠকে আত্তাহিয়্যাতুর পর দরুদ শরিফ ও দোয়া মাসুরা পড়ে ডানে ও বামে সালাম ফিরিয়ে নামাজ শেষ করতে হয়।</p>
@@ -2668,7 +2673,7 @@
           btn.className = `nav-pill-item w-full px-3.5 py-2.5 rounded-xl border text-left text-sm flex items-center gap-2.5 ${
             isActive
               ? 'nav-pill-active accent-bg text-slate-950 border-white/40'
-              : 'bg-white/[0.02] border-white/10 text-slate-300 hover:bg-white/[0.06]'
+              : 'bg-white/2 border-white/10 text-slate-300 hover:bg-white/6'
           }`;
           btn.innerHTML = `
             <span class="nav-icon-bounce text-base">${sec.icon}</span>
@@ -2684,7 +2689,7 @@
           pill.className = `nav-pill-item shrink-0 px-3.5 py-2 rounded-full border text-xs flex items-center gap-1.5 ${
             isActive
               ? 'nav-pill-active accent-bg text-slate-950 border-white/40'
-              : 'bg-white/[0.04] border-white/10 text-slate-300'
+              : 'bg-white/4 border-white/10 text-slate-300'
           }`;
           pill.innerHTML = `
             <span class="nav-icon-bounce">${sec.icon}</span>
@@ -2908,7 +2913,7 @@
         if (badge) {
           badge.className = n === stepNum
             ? 'p-3 rounded-xl border accent-border accent-soft-bg text-center'
-            : 'p-3 rounded-xl border border-white/10 bg-white/[0.02] text-center';
+            : 'p-3 rounded-xl border border-white/10 bg-white/2 text-center';
         }
       });
     }
@@ -3671,7 +3676,7 @@
           : '';
 
         const actionAreaHtml = isAutoQada
-          ? `<div class="mt-4 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-rose-500/15 via-purple-500/15 to-indigo-500/15 border border-rose-400/45 shadow-[0_0_25px_rgba(244,63,94,0.18)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          ? `<div class="mt-4 p-3.5 sm:p-4 rounded-2xl bg-linear-to-r from-rose-500/15 via-purple-500/15 to-indigo-500/15 border border-rose-400/45 shadow-[0_0_25px_rgba(244,63,94,0.18)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-full bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-base shrink-0">⚠️</span>
                 <div>
@@ -3680,7 +3685,7 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button onclick="openAutoQadaInLedger('${w.id}')" class="btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-purple-500/30 flex items-center gap-1.5">
+                <button onclick="openAutoQadaInLedger('${w.id}')" class="btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-purple-500/30 flex items-center gap-1.5">
                   <span>${en ? '🔄 Complete or Edit in Qada Ledger' : '🔄 কাজা খাতা থেকে পরিবর্তন বা আদায় করুন'}</span>
                 </button>
               </div>
@@ -3692,9 +3697,9 @@
                 w.status === 'ada'
                   ? 'bg-emerald-500 text-slate-950 border-emerald-300 shadow-lg shadow-emerald-500/30'
                   : isFinalized
-                  ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-35'
+                  ? 'bg-white/2 border-white/10 text-slate-500 opacity-35'
                   : isLockedUpcoming
-                  ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
+                  ? 'bg-white/2 border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
                   : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/40 text-emerald-200'
               }">
                 ${isLockedUpcoming ? '<span class="text-xs">🔒</span>' : w.status === 'ada' ? '<span class="text-xs">✓</span>' : ''}
@@ -3706,9 +3711,9 @@
                 w.status === 'qada'
                   ? 'bg-purple-500 text-white border-purple-300 shadow-lg shadow-purple-500/30'
                   : isFinalized
-                  ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-35'
+                  ? 'bg-white/2 border-white/10 text-slate-500 opacity-35'
                   : isLockedUpcoming
-                  ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
+                  ? 'bg-white/2 border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
                   : 'bg-purple-500/15 hover:bg-purple-500/25 border-purple-400/40 text-purple-200'
               }">
                 ${isLockedUpcoming ? '<span class="text-xs">🔒</span>' : w.status === 'qada' ? '<span class="text-xs">✓</span>' : ''}
@@ -3736,7 +3741,7 @@
 
             <!-- Middle Islamic Quote Box -->
             <div class="flex-1 md:px-4">
-              <div class="px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-center">
+              <div class="px-4 py-2.5 rounded-xl bg-white/3 border border-white/10 text-center">
                 <p class="waqt-quote-text text-sm sm:text-base font-bold leading-snug">
                   ${(en ? WAQT_QUOTES_EN[w.id] : WAQT_QUOTES[w.id]) || ''}
                 </p>
@@ -3923,7 +3928,7 @@
           },
           {
             label: isExpiredAda ? '🔓 আনলক ও কাজায় পাঠান' : '🔓 হ্যাঁ, আনলক করুন',
-            className: 'btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-sm font-extrabold shadow-lg',
+            className: 'btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-emerald-500 to-teal-500 text-slate-950 text-sm font-extrabold shadow-lg',
             onClick: () => {
               closeCorrectionModal();
               undoWaqtStatus(waqtId);
@@ -4061,7 +4066,7 @@
                   </div>
 
                   <div class="flex-1 md:px-3">
-                    <div class="px-4 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-center">
+                    <div class="px-4 py-2 rounded-xl bg-white/3 border border-white/10 text-center">
                       <p class="waqt-quote-text text-sm sm:text-base font-bold leading-snug">${quote}</p>
                     </div>
                   </div>
@@ -4072,7 +4077,7 @@
                       <span class="font-arabic text-lg leading-none">قضاء</span>
                       <span>${en ? '(Pending Qada)' : '(কাজা আছে)'}</span>
                     </button>
-                    <button onclick="resolveQadaItem('${item.id}')" class="btn-bubble py-2 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2">
+                    <button onclick="resolveQadaItem('${item.id}')" class="btn-bubble py-2 px-4 rounded-xl bg-linear-to-r from-purple-500 to-indigo-600 text-white font-bold shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2">
                       <span>✓</span>
                       <span class="font-arabic text-xl leading-none">قُضِيَت</span>
                       <span class="text-sm font-extrabold">${en ? '(Completed)' : '(আদায় হলো)'}</span>
@@ -4185,7 +4190,7 @@
           },
           {
             label: '🔓 হ্যাঁ, আনলক করুন',
-            className: 'btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-sm font-extrabold shadow-lg',
+            className: 'btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-purple-500 to-indigo-500 text-white text-sm font-extrabold shadow-lg',
             onClick: () => {
               closeCorrectionModal();
               undoResolvedQada(id);
@@ -4235,7 +4240,7 @@
 
       modalBtns.push({
         label: '💾 তথ্য সেভ করুন',
-        className: 'btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold',
+        className: 'btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold',
         onClick: () => {
           const newDate = document.getElementById('modalQadaDateInput').value.trim();
           const newDay = document.getElementById('modalQadaDayInput').value.trim();
@@ -4495,8 +4500,8 @@
             : isAyyamBeed
             ? 'bg-rose-500/15 border border-rose-400/50 text-rose-200'
             : isFriday
-            ? 'bg-white/[0.04] text-rose-300'
-            : 'bg-white/[0.02] text-slate-200'
+            ? 'bg-white/4 text-rose-300'
+            : 'bg-white/2 text-slate-200'
         }`;
         cell.textContent = toBanglaDigits(d);
         daysContainer.appendChild(cell);
@@ -4540,7 +4545,7 @@
             ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/40'
             : isFriday
             ? 'bg-rose-500/15 text-rose-300 border border-rose-400/25'
-            : 'bg-white/[0.02] text-slate-200'
+            : 'bg-white/2 text-slate-200'
         }`;
         cell.textContent = d;
         daysContainer.appendChild(cell);
@@ -4568,7 +4573,7 @@
         btn.className = `btn-bubble p-2.5 rounded-xl border text-center transition ${
           isDone
             ? 'bg-orange-500 text-slate-950 border-orange-300 font-extrabold shadow-md shadow-orange-500/30'
-            : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-orange-400/50'
+            : 'bg-white/3 border-white/10 text-slate-300 hover:border-orange-400/50'
         }`;
         btn.innerHTML = `
           <span class="text-xs block">${toBanglaDigits(d)} রমজান</span>
@@ -4638,7 +4643,7 @@
             ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
             : isSunnahMonThu
             ? 'bg-amber-500/10 border-amber-400/35 text-amber-200'
-            : 'bg-white/[0.03] border-white/10 text-slate-300'
+            : 'bg-white/3 border-white/10 text-slate-300'
         }`;
         btn.textContent = toBanglaDigits(d);
         grid.appendChild(btn);
@@ -4719,7 +4724,7 @@
         if (!el) return;
         el.className = p === preset
           ? 'p-4 rounded-xl border accent-border accent-soft-bg text-left'
-          : 'p-4 rounded-xl border border-white/10 bg-white/[0.03] text-left';
+          : 'p-4 rounded-xl border border-white/10 bg-white/3 text-left';
       });
       SoundEngine.playSuccess();
     }
@@ -4740,7 +4745,7 @@
         const dispLabels = getWaqtDisplayLabels(w, now, false);
         const isOn = appState.notifPrefs[w.id] !== false;
         const row = document.createElement('div');
-        row.className = 'flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/10';
+        row.className = 'flex items-center justify-between p-4 rounded-2xl bg-white/3 border border-white/10';
         row.innerHTML = `
           <div>
             <span class="font-arabic text-xl text-white mr-2">${dispLabels.arabic}</span>
@@ -5076,10 +5081,10 @@
         const isHanafi = waqtLocationSettings.madhab !== 'shafii';
         hanafiBtn.className = isHanafi
           ? 'btn-bubble p-3.5 rounded-xl border accent-border accent-soft-bg text-left'
-          : 'btn-bubble p-3.5 rounded-xl border border-white/10 bg-white/[0.03] text-left';
+          : 'btn-bubble p-3.5 rounded-xl border border-white/10 bg-white/3 text-left';
         shafiiBtn.className = !isHanafi
           ? 'btn-bubble p-3.5 rounded-xl border accent-border accent-soft-bg text-left'
-          : 'btn-bubble p-3.5 rounded-xl border border-white/10 bg-white/[0.03] text-left';
+          : 'btn-bubble p-3.5 rounded-xl border border-white/10 bg-white/3 text-left';
       }
 
       const sBnBtn = document.getElementById('settingsLangBnBtn');
@@ -5503,7 +5508,7 @@
 
       const drawerHtml = `
         <div class="rounded-2xl bg-black/45 border border-emerald-400/35 overflow-hidden">
-          <button type="button" onclick="toggleQuranSavedDrawer()" class="w-full px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition">
+          <button type="button" onclick="toggleQuranSavedDrawer()" class="w-full px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/3 transition">
             <div class="flex items-center gap-2.5">
               <span class="text-base">🔖</span>
               <span class="text-xs sm:text-sm font-extrabold text-white">${en ? 'Saved Bookmarks & Notes' : 'সংরক্ষিত বুকমার্ক ও নোট'}</span>
@@ -5531,7 +5536,7 @@
                             ${bookmarks
                               .map(
                                 (b) => `
-                              <div class="p-3 rounded-xl bg-white/[0.04] border border-emerald-400/30 flex items-center justify-between gap-2">
+                              <div class="p-3 rounded-xl bg-white/4 border border-emerald-400/30 flex items-center justify-between gap-2">
                                 <button type="button" onclick="jumpToSavedQuranAyah('${b.sourceType || 'para'}', ${b.para || 1}, ${b.surah || 1}, ${b.ayah || 1})" class="text-left flex-1 min-w-0">
                                   <p class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtmlAttr(b.surahNameBn)} • ${en ? `Ayah ${b.ayah}` : `আয়াত ${toBanglaDigits(b.ayah)}`}</p>
                                   <p class="text-[11px] font-bold text-emerald-300 mt-0.5">${en ? `Para ${b.para || 1} • Jump →` : `পারা ${toBanglaDigits(b.para || 1)} ${b.timestamp ? `• ${formatBanglaShortTime(b.timestamp)}` : ''} • ক্লিক করে যান →`}</p>
@@ -5638,7 +5643,7 @@
                   ? `<button type="button" onclick="deleteAyahPersonalNote('${refKey}')" class="px-3.5 py-1.5 rounded-xl bg-rose-500/25 border border-rose-400/45 text-rose-200 text-xs font-extrabold">${en ? '🗑️ Delete Note' : '🗑️ নোট মুছুন'}</button>`
                   : ''
               }
-              <button type="button" onclick="saveAyahPersonalNote('${sourceType}', ${paraNum}, ${surahNum}, ${ayahNum}, '${safeSurahArg}')" class="btn-bubble px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 text-xs font-extrabold shadow-md">
+              <button type="button" onclick="saveAyahPersonalNote('${sourceType}', ${paraNum}, ${surahNum}, ${ayahNum}, '${safeSurahArg}')" class="btn-bubble px-4 py-1.5 rounded-xl bg-linear-to-r from-emerald-400 to-teal-500 text-slate-950 text-xs font-extrabold shadow-md">
                 ${en ? '💾 Save Note' : '💾 নোট সেভ করুন'}
               </button>
             </div>

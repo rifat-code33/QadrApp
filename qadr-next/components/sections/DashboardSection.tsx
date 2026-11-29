@@ -19,6 +19,7 @@ export default function DashboardSection() {
     appUiLanguage,
     isEn,
     waqtLocationSettings,
+    isDetectingLocation,
     waqtUndoDeadlines,
     switchSection,
     useGpsForPrayerTimes,
@@ -64,9 +65,13 @@ export default function DashboardSection() {
 
   const adaCount = appState.waqts.filter((w) => w.status === 'ada').length;
   const fmtNum = (n: number) => (isEn ? String(n) : toBanglaDigits(n));
-  const locLabel = isEn
-    ? waqtLocationSettings.customLabelEn
-    : waqtLocationSettings.customLabelBn;
+  const locLabel = isDetectingLocation
+    ? isEn
+      ? 'Detecting GPS...'
+      : 'লোকেশন খোঁজা হচ্ছে...'
+    : isEn
+      ? waqtLocationSettings.customLabelEn
+      : waqtLocationSettings.customLabelBn;
 
   return (
     <section
@@ -213,7 +218,7 @@ export default function DashboardSection() {
 
                 {/* Middle Islamic Quote Box */}
                 <div className="flex-1 md:px-4">
-                  <div className="px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-center">
+                  <div className="px-4 py-2.5 rounded-xl bg-white/3 border border-white/10 text-center">
                     <p className="waqt-quote-text text-sm sm:text-base font-bold leading-snug">
                       {(isEn ? WAQT_QUOTES_EN[w.id] : WAQT_QUOTES[w.id]) || ''}
                     </p>
@@ -224,7 +229,7 @@ export default function DashboardSection() {
                 <div className="shrink-0 self-start md:self-center">
                   {w.status === 'ada' ? (
                     isInUndoWindow ? (
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-arabic text-sm">
+                      <span className="px-3 py-1 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-arabic text-sm">
                         {isEn
                           ? `الحمد لله • Prayed (${undoSecsLeft}s)`
                           : `الحمد لله • আদায় সম্পন্ন (${toBanglaDigits(undoSecsLeft)}সে.)`}
@@ -351,7 +356,7 @@ export default function DashboardSection() {
 
               {/* Action Area */}
               {isAutoQada ? (
-                <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-rose-500/15 via-purple-500/15 to-indigo-500/15 border border-rose-400/45 shadow-[0_0_25px_rgba(244,63,94,0.18)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-linear-to-r from-rose-500/15 via-purple-500/15 to-indigo-500/15 border border-rose-400/45 shadow-[0_0_25px_rgba(244,63,94,0.18)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <span className="w-8 h-8 rounded-full bg-rose-500/25 border border-rose-400/50 flex items-center justify-center text-base shrink-0">
                       ⚠️
@@ -373,7 +378,7 @@ export default function DashboardSection() {
                     <button
                       type="button"
                       onClick={openAutoQadaInLedger}
-                      className="btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-purple-500/30 flex items-center gap-1.5"
+                      className="btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-purple-500/30 flex items-center gap-1.5"
                     >
                       <span>
                         {isEn
@@ -393,9 +398,9 @@ export default function DashboardSection() {
                       isFinalized ? 'cursor-not-allowed' : 'btn-bubble'
                     } py-2 px-4 rounded-xl border font-bold flex items-center justify-center gap-2 transition ${
                       isFinalized
-                        ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-35'
+                        ? 'bg-white/2 border-white/10 text-slate-500 opacity-35'
                         : isLockedUpcoming
-                          ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
+                          ? 'bg-white/2 border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
                           : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/40 text-emerald-200'
                     }`}
                   >
@@ -420,9 +425,9 @@ export default function DashboardSection() {
                       w.status === 'qada'
                         ? 'bg-purple-500 text-white border-purple-300 shadow-lg shadow-purple-500/30'
                         : isFinalized
-                          ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-35'
+                          ? 'bg-white/2 border-white/10 text-slate-500 opacity-35'
                           : isLockedUpcoming
-                            ? 'bg-white/[0.02] border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
+                            ? 'bg-white/2 border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
                             : 'bg-purple-500/15 hover:bg-purple-500/25 border-purple-400/40 text-purple-200'
                     }`}
                   >

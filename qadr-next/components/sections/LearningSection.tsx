@@ -2,6 +2,10 @@
 
 import { useState } from 'react';
 import { useQadr } from '@/lib/app-context';
+import {
+  FEMALE_POSTURE_STEPS,
+  MALE_POSTURE_STEPS,
+} from '@/lib/salah-learning-data';
 import { SoundEngine } from '@/lib/sound-engine';
 import { getSalahPostureImagePath } from '@/lib/utils';
 
@@ -11,127 +15,12 @@ export default function LearningSection() {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const isFemale = gender === 'female';
+  const steps = isFemale ? FEMALE_POSTURE_STEPS : MALE_POSTURE_STEPS;
 
   const handleGenderChange = (nextGender: 'male' | 'female') => {
     setGender(nextGender);
     SoundEngine.playTap();
   };
-
-  const steps = isFemale
-    ? [
-        {
-          key: 'takbir',
-          step: isEn
-            ? 'Step 1 • Takbir Tahrimah'
-            : 'ধাপ ১ • তাকবিরে তাহরিমা',
-          title: isEn
-            ? 'Raising Hands to Shoulder Level'
-            : 'কাঁধ বরাবর হাত উঠানো',
-          desc: isEn
-            ? 'Make intention (Niyyah), raise both hands inside the shawl/hijab up to shoulder level with palms facing Qibla, and say “Allahu Akbar” to begin Salah.'
-            : 'নিয়ত করে চাদর বা ওড়নার ভেতর থেকে উভয় হাত কাঁধ বরাবর উঠিয়ে “আল্লাহু আকবার” বলে নামাজ শুরু করবেন। হাতের তালু কিবলামুখী থাকবে।',
-        },
-        {
-          key: 'qiyam',
-          step: isEn
-            ? 'Step 2 • Qiyam (Standing & Folding Hands)'
-            : 'ধাপ ২ • কিয়াম (দাঁড়ানো ও হাত বাঁধা)',
-          title: isEn
-            ? 'Placing Hands Gently on the Chest'
-            : 'বুকের ওপর হাত বাঁধা',
-          desc: isEn
-            ? 'Stand with feet close together and place the palm of the right hand gently over the back of the left hand upon the chest (without gripping the wrist).'
-            : 'দুই পা মিলিয়ে দাঁড়াবেন এবং বুকের ওপর বাম হাতের পিঠের ওপর ডান হাতের তালু স্বাভাবিকভাবে রাখবেন (পুরুষদের মতো আঙুল দিয়ে কবজি চেপে ধরবেন না)।',
-        },
-        {
-          key: 'ruku',
-          step: isEn ? 'Step 3 • Ruku (Bowing)' : 'ধাপ ৩ • রুকু',
-          title: isEn
-            ? 'Slight Bow Reaching the Knees'
-            : 'হালকা ঝুঁকে হাঁটু স্পর্শ করা',
-          desc: isEn
-            ? 'Bend slightly just enough so the hands reach the knees without keeping the back fully flat. Keep fingers together on the knees and elbows tucked close to the sides.'
-            : 'রুকুতে পিঠ পুরোপুরি সমান্তরাল না করে হাত হাঁটু পর্যন্ত পৌঁছায় পরিমাণ সামান্য ঝুঁকবেন। হাতের আঙুলগুলো মিলিয়ে হাঁটুর ওপর রাখবেন এবং কনুই পাঁজরের সাথে মিলিয়ে রাখবেন।',
-        },
-        {
-          key: 'sajdah',
-          step: isEn ? 'Step 4 • Sajdah (Prostration)' : 'ধাপ ৪ • সিজদা',
-          title: isEn
-            ? 'Compact Prostration with Elbows Grounded'
-            : 'জড়সড় হয়ে কনুই মাটিতে বিছানো',
-          desc: isEn
-            ? 'Prostrate compactly with the stomach close to the thighs, arms tucked to the sides, and both forearms/elbows resting on the ground, extending both feet to the right.'
-            : 'সিজদায় পেট উরুর সাথে, বাহু পাঁজরের সাথে এবং উভয় কনুই মাটির সাথে মিলিয়ে জড়সড় হয়ে সিজদা করবেন। উভয় পা ডান দিকে বের করে মাটিতে বিছিয়ে রাখবেন।',
-        },
-        {
-          key: 'tashahhud',
-          step: isEn
-            ? 'Step 5 • Sitting & Tashahhud'
-            : 'ধাপ ৫ • বৈঠক ও তাশাহহুদ',
-          title: isEn ? 'Sitting on the Left Hip' : 'বাম নিতম্বের ওপর বসা',
-          desc: isEn
-            ? 'Sit on the left hip with both feet extended out toward the right side, placing the hands with fingers together upon the thighs/knees.'
-            : 'বৈঠকে বাম নিতম্বের ওপর বসে উভয় পা ডান দিকে বের করে রাখবেন এবং হাতের আঙুলগুলো মিলিয়ে হাঁটুর ওপর রাখবেন।',
-        },
-      ]
-    : [
-        {
-          key: 'takbir',
-          step: isEn
-            ? 'Step 1 • Takbir Tahrimah'
-            : 'ধাপ ১ • তাকবিরে তাহরিমা',
-          title: isEn
-            ? 'Raising Hands to Earlobes'
-            : 'কানের লতি পর্যন্ত হাত উঠানো',
-          desc: isEn
-            ? 'Face the Qibla, raise both hands up to the earlobes with palms facing Qibla, and say “Allahu Akbar” to enter into Salah.'
-            : 'কিবলামুখী হয়ে উভয় হাত কানের লতি বরাবর উঠিয়ে (হাতের তালু কিবলামুখী রেখে) “আল্লাহু আকবার” বলে তাকবিরে তাহরিমা বাঁধবেন।',
-        },
-        {
-          key: 'qiyam',
-          step: isEn
-            ? 'Step 2 • Qiyam (Standing & Folding Hands)'
-            : 'ধাপ ২ • কিয়াম (দাঁড়ানো ও হাত বাঁধা)',
-          title: isEn
-            ? 'Folding Hands Below the Navel'
-            : 'নাভির নিচে হাত বাঁধা',
-          desc: isEn
-            ? 'Stand with roughly four fingers of space between the feet. Grip the left wrist with the thumb and little finger of the right hand below the navel.'
-            : 'দুই পায়ের মাঝে প্রায় চার আঙুল পরিমাণ ফাঁকা রেখে দাঁড়াবেন। ডান হাতের বৃদ্ধাঙ্গুলি ও কনিষ্ঠা আঙুল দিয়ে বাম হাতের কবজি ধরে নাভির নিচে হাত বাঁধবেন।',
-        },
-        {
-          key: 'ruku',
-          step: isEn ? 'Step 3 • Ruku (Bowing)' : 'ধাপ ৩ • রুকু',
-          title: isEn
-            ? 'Keeping Back and Head Straight Level'
-            : 'পিঠ ও মাথা সোজা সমান্তরাল রাখা',
-          desc: isEn
-            ? 'Bow so the back and head form a straight level plane, grasp both knees firmly with spread fingers, and keep elbows away from the ribs.'
-            : 'রুকুতে মাথা ও পিঠ একদম সমান্তরাল রাখবেন, হাতের আঙুলগুলো ফাঁকা করে উভয় হাঁটু শক্ত করে ধরবেন এবং কনুই পাঁজর থেকে ফাঁকা রাখবেন।',
-        },
-        {
-          key: 'sajdah',
-          step: isEn ? 'Step 4 • Sajdah (Prostration)' : 'ধাপ ৪ • সিজদা',
-          title: isEn
-            ? 'Elbows Raised & Stomach Away from Thighs'
-            : 'কনুই উঁচু ও পেট উরু থেকে আলাদা রাখা',
-          desc: isEn
-            ? 'Place both palms on the ground aligned with the ears, keep elbows raised off the floor, stomach separated from thighs, and toes facing Qibla.'
-            : 'সিজদায় উভয় হাতের তালু কানের বরাবর মাটিতে রেখে কনুই মাটি থেকে উঁচু রাখবেন, পেট উরু থেকে এবং বাহু পাঁজর থেকে ফাঁকা রাখবেন। পায়ের আঙুল কিবলামুখী থাকবে।',
-        },
-        {
-          key: 'tashahhud',
-          step: isEn
-            ? 'Step 5 • Sitting & Tashahhud'
-            : 'ধাপ ৫ • বৈঠক ও তাশাহহুদ',
-          title: isEn
-            ? 'Sitting on Left Foot with Right Foot Upright'
-            : 'বাম পা বিছিয়ে ডান পা খাড়া রাখা',
-          desc: isEn
-            ? 'Flatten the left foot and sit upon it while keeping the right foot upright with toes pointing toward Qibla, resting hands naturally on the thighs.'
-            : 'বাম পা বিছিয়ে তার ওপর বসবেন এবং ডান পা খাড়া রেখে আঙুলগুলো কিবলামুখী রাখবেন। হাত উরুর ওপর স্বাভাবিকভাবে রাখবেন।',
-        },
-      ];
 
   return (
     <section
@@ -232,6 +121,7 @@ export default function LearningSection() {
         {steps.map((item) => {
           const imgSrc = getSalahPostureImagePath(gender, item.key);
           const isImgBroken = Boolean(failedImages[imgSrc]);
+          const title = isEn ? item.titleEn : item.titleBn;
           return (
             <div
               key={`${gender}-${item.key}`}
@@ -239,27 +129,27 @@ export default function LearningSection() {
             >
               <div className="space-y-2.5">
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full accent-soft-bg accent-text inline-block">
-                  {item.step}
+                  {isEn ? item.stepEn : item.stepBn}
                 </span>
-                <h3 className="text-lg font-bold text-white">{item.title}</h3>
+                <h3 className="text-lg font-bold text-white">{title}</h3>
                 {!isImgBroken ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={imgSrc}
-                    alt={item.title}
+                    alt={title}
                     loading="lazy"
                     onError={() =>
                       setFailedImages((prev) => ({ ...prev, [imgSrc]: true }))
                     }
-                    className="w-full max-h-[190px] object-cover rounded-xl block brightness-90 mb-3"
+                    className="w-full max-h-47.5 object-cover rounded-xl block brightness-90 mb-3"
                   />
                 ) : (
                   <div className="w-full h-32 rounded-xl bg-sky-500/10 border border-sky-400/25 flex items-center justify-center text-sky-300 text-xs font-semibold mb-3">
-                    🕌 {item.title}
+                    🕌 {title}
                   </div>
                 )}
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {item.desc}
+                  {isEn ? item.descEn : item.descBn}
                 </p>
               </div>
             </div>
@@ -428,7 +318,7 @@ export default function LearningSection() {
             : '📖 নামাজের প্রয়োজনীয় তাসবিহ ও দোয়াসমূহ'}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
             <span className="font-bold text-sky-300 block">
               {isEn
                 ? '1. Sana (After Takbir Tahrimah)'
@@ -456,7 +346,7 @@ export default function LearningSection() {
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
             <span className="font-bold text-sky-300 block">
               {isEn
                 ? '2. Ruku & Sajdah Tasbih'
@@ -483,7 +373,7 @@ export default function LearningSection() {
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
             <span className="font-bold text-sky-300 block">
               {isEn
                 ? '3. Tashahhud (At-Tahiyyat)'
@@ -516,7 +406,7 @@ export default function LearningSection() {
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-white/3 border border-white/10 space-y-1.5">
             <span className="font-bold text-sky-300 block">
               {isEn
                 ? '4. Durood Ibrahim & Dua Masura'

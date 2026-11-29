@@ -143,7 +143,7 @@ export function QuranSavedDrawer() {
           setQuranSavedDrawerOpen(!quranSavedDrawerOpen);
           SoundEngine.playTap();
         }}
-        className="w-full px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition"
+        className="w-full px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/3 transition"
       >
         <div className="flex items-center gap-2.5">
           <span className="text-base">🔖</span>
@@ -200,7 +200,7 @@ export function QuranSavedDrawer() {
                 {quranBookmarks.map((b) => (
                   <div
                     key={b.refKey}
-                    className="p-3 rounded-xl bg-white/[0.04] border border-emerald-400/30 flex items-center justify-between gap-2"
+                    className="p-3 rounded-xl bg-white/4 border border-emerald-400/30 flex items-center justify-between gap-2"
                   >
                     <button
                       type="button"
@@ -575,7 +575,7 @@ export function AyahCard({
                 setDraftNote(null);
                 setEditorOpen(false);
               }}
-              className="btn-bubble px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 text-xs font-extrabold shadow-md"
+              className="btn-bubble px-4 py-1.5 rounded-xl bg-linear-to-r from-emerald-400 to-teal-500 text-slate-950 text-xs font-extrabold shadow-md"
             >
               {isEn ? '💾 Save Note' : '💾 নোট সেভ করুন'}
             </button>

@@ -44,7 +44,7 @@ export default function AuthSection() {
           {/* Guest Mode Custom Name Save Card (localStorage: salah_guest_name) */}
           <div
             id="guestNameSaveBox"
-            className="p-4 rounded-2xl bg-white/[0.03] border border-cyan-400/30 space-y-2.5 text-left"
+            className="p-4 rounded-2xl bg-white/3 border border-cyan-400/30 space-y-2.5 text-left"
           >
             <div className="flex items-center justify-between gap-2">
               <label
@@ -81,7 +81,7 @@ export default function AuthSection() {
                   saveGuestName(nameInput);
                   setDraftName(null);
                 }}
-                className="btn-bubble shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md"
+                className="btn-bubble shrink-0 px-4 py-2.5 rounded-xl bg-linear-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md"
               >
                 {isEn ? 'Save' : 'সেভ করুন'}
               </button>

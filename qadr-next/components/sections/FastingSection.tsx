@@ -73,7 +73,7 @@ export default function FastingSection() {
         <div className="w-full h-3 bg-white/10 rounded-full overflow-hidden mt-5">
           <div
             id="ramadanProgressBar"
-            className="h-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-300"
+            className="h-full bg-linear-to-r from-orange-500 to-amber-400 transition-all duration-300"
             style={{ width: `${ramadanPct}%` }}
           />
         </div>
@@ -94,7 +94,7 @@ export default function FastingSection() {
                 className={`btn-bubble p-2.5 rounded-xl border text-center transition ${
                   isDone
                     ? 'bg-orange-500 text-slate-950 border-orange-300 font-extrabold shadow-md shadow-orange-500/30'
-                    : 'bg-white/[0.03] border-white/10 text-slate-300 hover:border-orange-400/50'
+                    : 'bg-white/3 border-white/10 text-slate-300 hover:border-orange-400/50'
                 }`}
               >
                 <span className="text-xs block">
@@ -158,7 +158,7 @@ export default function FastingSection() {
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 bg-white/[0.02] p-3 rounded-xl border border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 bg-white/2 p-3 rounded-xl border border-white/10">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-orange-400" /> রোজা
@@ -218,7 +218,7 @@ export default function FastingSection() {
                       ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
                       : isSunnahMonThu
                         ? 'bg-amber-500/10 border-amber-400/35 text-amber-200'
-                        : 'bg-white/[0.03] border-white/10 text-slate-300'
+                        : 'bg-white/3 border-white/10 text-slate-300'
                 }`}
               >
                 {toBanglaDigits(d)}

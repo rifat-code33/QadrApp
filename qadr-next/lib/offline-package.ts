@@ -14,22 +14,23 @@ class OfflinePackageEngineClass {
   dbPromise: Promise<IDBDatabase | null> | null = null;
   cachedKeySet = new Set<string>();
   cachedAssetsCount = 0;
+  expectedAssetsCount = 1;
   isRunning = false;
   isPaused = false;
   lastError = '';
 
   readonly APP_ASSET_URLS = [
     '/',
-    '/images/male-takbir.jpg_2.jpg',
-    '/images/male-qiyam.jpg_2.jpg',
-    '/images/male-ruku.jpg_2.jpg',
-    '/images/male-sajdah.jpg_2.jpg',
-    '/images/male-tashahhud.jpg_2.jpg',
-    '/images/female-takbir.jpg_2.jpg',
-    '/images/female-qiyam.jpg_2.jpg',
-    '/images/female-ruku.jpg_2.jpg',
-    '/images/female-sajdah.jpg_2.jpg',
-    '/images/female-tashahhud.jpg_2.jpg',
+    '/images/male-takbir.jpg',
+    '/images/male-qiyam.jpg',
+    '/images/male-ruku.jpg',
+    '/images/male-sajdah.jpg',
+    '/images/male-tashahhud.jpg',
+    '/images/female-takbir.jpg',
+    '/images/female-qiyam.jpg',
+    '/images/female-ruku.jpg',
+    '/images/female-sajdah.jpg',
+    '/images/female-tashahhud.jpg',
   ];
 
   isBrowserSafe(): boolean {
@@ -126,10 +127,8 @@ class OfflinePackageEngineClass {
       try {
         const cache = await caches.open(this.ASSET_CACHE_BUCKET);
         const keys = await cache.keys();
-        this.cachedAssetsCount = Math.min(
-          this.APP_ASSET_URLS.length,
-          keys.length
-        );
+        this.cachedAssetsCount = keys.length;
+        this.expectedAssetsCount = Math.max(1, keys.length);
       } catch {
         // Ignore Cache API errors
       }
@@ -141,7 +140,7 @@ class OfflinePackageEngineClass {
   }
 
   getProgressStats(): OfflineProgressStats {
-    const totalAssets = this.APP_ASSET_URLS.length;
+    const totalAssets = Math.max(1, this.expectedAssetsCount);
     const doneAssets = Math.min(totalAssets, this.cachedAssetsCount);
 
     let doneQuran = 0;
@@ -158,13 +157,6 @@ class OfflinePackageEngineClass {
     const percent = Math.min(100, Math.round((doneAll / totalAll) * 100));
     const isComplete = doneAssets >= totalAssets && doneQuran >= totalQuran;
 
-    if (isComplete) {
-      safeLocalStorageSet(
-        this.META_FLAG_KEY,
-        JSON.stringify({ completedAt: Date.now() })
-      );
-    }
-
     return {
       doneAssets,
       totalAssets,
@@ -175,29 +167,44 @@ class OfflinePackageEngineClass {
     };
   }
 
+  markPackageComplete(): void {
+    safeLocalStorageSet(
+      this.META_FLAG_KEY,
+      JSON.stringify({ completedAt: Date.now() })
+    );
+  }
+
   async preCacheAppAssets(onProgress?: () => void): Promise<void> {
     if (!this.isBrowserSafe() || typeof caches === 'undefined') {
-      this.cachedAssetsCount = this.APP_ASSET_URLS.length;
+      this.expectedAssetsCount = 1;
+      this.cachedAssetsCount = 1;
       return;
     }
     try {
       const cache = await caches.open(this.ASSET_CACHE_BUCKET);
-      let count = 0;
+      let cachedCount = 0;
+      let reachableCount = 0;
+
       for (const url of this.APP_ASSET_URLS) {
         if (this.isPaused) break;
         try {
           const existing = await cache.match(url);
-          if (!existing) {
+          if (existing) {
+            reachableCount += 1;
+            cachedCount += 1;
+          } else {
             const resp = await fetch(url, { cache: 'no-cache' });
             if (resp && (resp.ok || resp.type === 'opaque')) {
               await cache.put(url, resp.clone());
+              reachableCount += 1;
+              cachedCount += 1;
             }
           }
-          count += 1;
-          this.cachedAssetsCount = Math.max(this.cachedAssetsCount, count);
+          this.expectedAssetsCount = Math.max(1, reachableCount);
+          this.cachedAssetsCount = Math.max(this.cachedAssetsCount, cachedCount);
           onProgress?.();
         } catch {
-          // Continue caching remaining assets gracefully
+          // Skip unreachable optional assets gracefully
         }
       }
     } catch {
@@ -222,6 +229,15 @@ export async function refreshOfflineShellCache(): Promise<void> {
   }
   if (typeof caches !== 'undefined') {
     const cache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
-    await Promise.allSettled([cache.add('/'), cache.add('/manifest.json')]);
+    const urlsToCache: string[] = ['/'];
+    try {
+      const manifestHead = await fetch('/manifest.json', { method: 'HEAD' });
+      if (manifestHead.ok) {
+        urlsToCache.push('/manifest.json');
+      }
+    } catch {
+      // manifest.json optional
+    }
+    await Promise.allSettled(urlsToCache.map((u) => cache.add(u)));
   }
 }

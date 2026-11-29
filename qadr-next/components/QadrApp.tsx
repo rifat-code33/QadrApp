@@ -50,7 +50,7 @@ function QadrShell() {
       <CorrectionModal />
 
       {/* Main App Shell */}
-      <div className="relative z-10 flex flex-col lg:flex-row min-h-screen max-w-[1440px] mx-auto">
+      <div className="relative z-10 flex flex-col lg:flex-row min-h-screen max-w-360 mx-auto">
         <DesktopSidebar />
         <MobileHeader />
 

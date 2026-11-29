@@ -178,7 +178,7 @@ export interface ToastMessage {
 export interface ModalActionButton {
   label: string;
   className: string;
-  onClick: () => void;
+  onClick: (dateVal?: string, dayVal?: string) => void;
 }
 
 export interface CorrectionModalConfig {

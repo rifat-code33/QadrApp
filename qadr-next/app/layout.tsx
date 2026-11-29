@@ -1,10 +1,88 @@
-import type { Metadata } from "next";
-import "./globals.css";
+import type { Metadata } from 'next';
+import {
+  Amiri,
+  Amiri_Quran,
+  Aref_Ruqaa,
+  Galada,
+  Hind_Siliguri,
+  Noto_Serif_Bengali,
+  Plus_Jakarta_Sans,
+  Reem_Kufi,
+} from 'next/font/google';
+import './globals.css';
+
+const hindSiliguri = Hind_Siliguri({
+  weight: ['400', '500', '600', '700'],
+  subsets: ['bengali', 'latin'],
+  variable: '--font-hind-siliguri',
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  weight: ['400', '500', '600', '700'],
+  subsets: ['latin'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+});
+
+const notoSerifBengali = Noto_Serif_Bengali({
+  weight: ['500', '600', '700'],
+  subsets: ['bengali', 'latin'],
+  variable: '--font-noto-serif-bn',
+  display: 'swap',
+});
+
+const arefRuqaa = Aref_Ruqaa({
+  weight: ['400', '700'],
+  subsets: ['arabic', 'latin'],
+  variable: '--font-aref-ruqaa',
+  display: 'swap',
+});
+
+const amiri = Amiri({
+  weight: ['400', '700'],
+  style: ['normal', 'italic'],
+  subsets: ['arabic', 'latin'],
+  variable: '--font-amiri',
+  display: 'swap',
+});
+
+const amiriQuran = Amiri_Quran({
+  weight: '400',
+  subsets: ['arabic', 'latin'],
+  variable: '--font-amiri-quran',
+  display: 'swap',
+});
+
+const galada = Galada({
+  weight: '400',
+  subsets: ['bengali', 'latin'],
+  variable: '--font-galada',
+  display: 'swap',
+});
+
+const reemKufi = Reem_Kufi({
+  weight: ['500', '600', '700'],
+  subsets: ['arabic', 'latin'],
+  variable: '--font-reem-kufi',
+  display: 'swap',
+});
+
+const fontVars = [
+  hindSiliguri.variable,
+  plusJakartaSans.variable,
+  notoSerifBengali.variable,
+  arefRuqaa.variable,
+  amiri.variable,
+  amiriQuran.variable,
+  galada.variable,
+  reemKufi.variable,
+].join(' ');
 
 export const metadata: Metadata = {
-  title: "Qadr (ক্বদর)",
+  title: 'Qadr (ক্বদর)',
   description:
-    "Qadr (ক্বদর) — Islamic Salah & Qada Tracker, 30-Para & 114-Surah Quran Reader, Tasbih, Masnoon Duas, Hijri Calendar & Fasting Tracker.",
+    'Qadr (ক্বদর) — Islamic Salah & Qada Tracker, 30-Para & 114-Surah Quran Reader, Tasbih, Masnoon Duas, Hijri Calendar & Fasting Tracker.',
 };
 
 export default function RootLayout({
@@ -13,19 +91,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bn" className="dark" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=Galada&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Reem+Kufi:wght@500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html
+      lang="bn"
+      className={`dark ${fontVars}`}
+      suppressHydrationWarning
+    >
       <body className="antialiased selection:bg-emerald-500/30 selection:text-white">
         {children}
       </body>

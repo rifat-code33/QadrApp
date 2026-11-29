@@ -8,7 +8,6 @@ import { OfflinePackageEngine } from '@/lib/offline-package';
 import {
   fetchSurahMetadataList,
   fetchVerifiedSurahBundle,
-  getQuranCache,
 } from '@/lib/quran-service';
 import { SoundEngine } from '@/lib/sound-engine';
 import type { SurahBundle, SurahMeta } from '@/lib/types';
@@ -21,6 +20,7 @@ import {
 
 export default function SurahsSection() {
   const {
+    mounted,
     isEn,
     appUiLanguage,
     quranReaderPrefs,
@@ -28,6 +28,7 @@ export default function SurahsSection() {
     setActiveSurahNumber,
     pendingScrollAyahId,
     clearPendingScrollAyah,
+    refreshOfflineStats,
   } = useQadr();
 
   const [surahList, setSurahList] = useState<SurahMeta[]>([]);
@@ -72,6 +73,7 @@ export default function SurahsSection() {
       .then((res) => {
         if (!cancelled) {
           setFetchState({ loadedKey: currentKey, bundle: res, error: false });
+          refreshOfflineStats();
         }
       })
       .catch(() => {
@@ -83,7 +85,7 @@ export default function SurahsSection() {
     return () => {
       cancelled = true;
     };
-  }, [activeSurahNumber, appUiLanguage, currentKey]);
+  }, [activeSurahNumber, appUiLanguage, currentKey, refreshOfflineStats]);
 
   useEffect(() => {
     if (!loadingSurah && surahBundle && pendingScrollAyahId) {
@@ -258,8 +260,7 @@ export default function SurahsSection() {
             filtered.map((s) => {
               const isShort = s.numberOfAyahs <= 20;
               const isCached =
-                Boolean(getQuranCache(`surah_${s.number}`)) ||
-                OfflinePackageEngine.hasKey(`surah_${s.number}`);
+                mounted && OfflinePackageEngine.hasKey(`surah_${s.number}`);
               const revLabel = isEn
                 ? s.revelationType === 'মাক্কী'
                   ? 'Meccan'

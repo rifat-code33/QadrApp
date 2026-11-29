@@ -2,6 +2,7 @@
 
 import { QADA_QUOTES, QADA_QUOTES_EN } from '@/lib/constants';
 import { useQadr } from '@/lib/app-context';
+import { getQadaItemDisplay } from '@/lib/qada-helpers';
 import type { QadaItem } from '@/lib/types';
 import { getRemainingUndoSeconds, toBanglaDigits } from '@/lib/utils';
 
@@ -13,6 +14,9 @@ export default function QadaSection() {
     qadaResolveUndoDeadlines,
     resolveQadaItem,
     undoResolvedQada,
+    promptEditQadaItem,
+    promptDeleteQadaItem,
+    promptUnlockCompletedQada,
   } = useQadr();
 
   const fmtNum = (n: number) => (isEn ? String(n) : toBanglaDigits(n));
@@ -146,14 +150,8 @@ export default function QadaSection() {
 
                 <div className="space-y-3 date-group-items">
                   {group.items.map((item) => {
-                    const isDhuhrQada =
-                      item.waqtId === 'dhuhr' || item.arabic === 'الجمعة';
-                    const qadaArabic = isDhuhrQada ? 'الظهر' : item.arabic;
-                    const qadaBangla = isDhuhrQada
-                      ? isEn
-                        ? 'Dhuhr'
-                        : 'জোহর (Dhuhr)'
-                      : item.bangla;
+                    const { arabic: qadaArabic, bangla: qadaBangla } =
+                      getQadaItemDisplay(item, isEn);
                     const quotesArr = isEn ? QADA_QUOTES_EN : QADA_QUOTES;
                     const quote = quotesArr[globalIdx % quotesArr.length];
                     globalIdx++;
@@ -189,7 +187,7 @@ export default function QadaSection() {
                           </div>
 
                           <div className="flex-1 md:px-3">
-                            <div className="px-4 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-center">
+                            <div className="px-4 py-2 rounded-xl bg-white/3 border border-white/10 text-center">
                               <p className="waqt-quote-text text-sm sm:text-base font-bold leading-snug">
                                 {quote}
                               </p>
@@ -197,6 +195,22 @@ export default function QadaSection() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => promptEditQadaItem(item.id)}
+                              title={isEn ? 'Edit Qada' : 'এডিট / সংশোধন'}
+                              className="btn-bubble px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-xs font-bold"
+                            >
+                              ✏️
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => promptDeleteQadaItem(item.id)}
+                              title={isEn ? 'Delete Entry' : 'মুছে ফেলুন'}
+                              className="btn-bubble px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-300 text-xs font-bold"
+                            >
+                              🗑️
+                            </button>
                             <button
                               type="button"
                               className="py-2 px-3.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_0_15px_rgba(245,158,11,0.2)] cursor-default"
@@ -212,7 +226,7 @@ export default function QadaSection() {
                             <button
                               type="button"
                               onClick={() => resolveQadaItem(item.id)}
-                              className="btn-bubble py-2 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2"
+                              className="btn-bubble py-2 px-4 rounded-xl bg-linear-to-r from-purple-500 to-indigo-600 text-white font-bold shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2"
                             >
                               <span>✓</span>
                               <span className="font-arabic text-xl leading-none">
@@ -244,14 +258,8 @@ export default function QadaSection() {
           </h3>
           <div id="completedQadaListContainer" className="space-y-2.5">
             {appState.completedQadaList.map((item) => {
-              const isDhuhrQada =
-                item.waqtId === 'dhuhr' || item.arabic === 'الجمعة';
-              const qadaArabic = isDhuhrQada ? 'الظهر' : item.arabic;
-              const qadaBangla = isDhuhrQada
-                ? isEn
-                  ? 'Dhuhr'
-                  : 'জোহর (Dhuhr)'
-                : item.bangla;
+              const { arabic: qadaArabic, bangla: qadaBangla } =
+                getQadaItemDisplay(item, isEn);
               const undoSecs = getRemainingUndoSeconds(
                 { ...qadaResolveUndoDeadlines },
                 item.id,
@@ -290,13 +298,21 @@ export default function QadaSection() {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => undoResolvedQada(item.id)}
+                      onClick={() =>
+                        inUndo
+                          ? undoResolvedQada(item.id)
+                          : promptUnlockCompletedQada(item.id)
+                      }
                       className="btn-bubble px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-amber-200 font-bold text-xs sm:text-sm flex items-center gap-1.5"
                     >
                       <span>
-                        {isEn
-                          ? '↩ Revert to Qada'
-                          : '↩ কাজা আছে (ফিরিয়ে নিন)'}
+                        {inUndo
+                          ? isEn
+                            ? '↩ Revert to Qada'
+                            : '↩ কাজা আছে (ফিরিয়ে নিন)'
+                          : isEn
+                            ? '🔓 Unlock / Revert'
+                            : '🔓 আনলক / কাজায় নিন'}
                       </span>
                     </button>
                   </div>

@@ -170,8 +170,8 @@ export default function CalendarSection() {
                           : isAyyamBeed
                             ? 'bg-rose-500/15 border border-rose-400/50 text-rose-200'
                             : isFriday
-                              ? 'bg-white/[0.04] text-rose-300'
-                              : 'bg-white/[0.02] text-slate-200'
+                              ? 'bg-white/4 text-rose-300'
+                              : 'bg-white/2 text-slate-200'
                       }`}
                     >
                       {toBanglaDigits(d)}
@@ -281,7 +281,7 @@ export default function CalendarSection() {
                           ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/40'
                           : isFriday
                             ? 'bg-rose-500/15 text-rose-300 border border-rose-400/25'
-                            : 'bg-white/[0.02] text-slate-200'
+                            : 'bg-white/2 text-slate-200'
                       }`}
                     >
                       {d}

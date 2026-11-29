@@ -9,6 +9,10 @@ import React, {
   useState,
 } from 'react';
 import {
+  buildQadrBackupPayload,
+  parseQadrBackupJson,
+} from './backup-service';
+import {
   APP_UI_LANG_KEY,
   DEFAULT_QURAN_READER_PREFS,
   DEFAULT_WAQTS,
@@ -32,6 +36,12 @@ import {
   saveWaqtLocationSettings,
 } from './prayer-times';
 import {
+  reformatWaqtsForLanguage,
+  resetWaqtsForNewDay,
+  runAutoQadaTransitions,
+  syncDailyWaqtsFromQada,
+} from './qada-helpers';
+import {
   fetchSurahMetadataList,
   fetchVerifiedParaBundle,
   fetchVerifiedSurahBundle,
@@ -49,7 +59,6 @@ import type {
   AppState,
   CorrectionModalConfig,
   OfflineProgressStats,
-  QadaItem,
   QuranBookmark,
   QuranLastRead,
   QuranNote,
@@ -86,6 +95,7 @@ interface QadrContextValue {
   soundEnabled: boolean;
   soundPreset: SoundPreset;
   waqtLocationSettings: WaqtLocationSettings;
+  isDetectingLocation: boolean;
   quranReaderPrefs: QuranReaderPrefs;
   quranBookmarks: QuranBookmark[];
   quranNotes: Record<string, QuranNote>;
@@ -191,54 +201,6 @@ function applySectionCssVars(sectionId: SectionId): void {
   document.documentElement.style.setProperty('--accent-soft', meta.soft);
 }
 
-function runAutoQadaTransitions(
-  state: AppState,
-  now: Date
-): { nextState: AppState; changed: boolean } {
-  const todayKey = getDateKey(now);
-  const { dayBn } = getFormattedDates(now);
-  const dateStr = `${toBanglaDigits(now.getDate())} ${MONTHS_BN[now.getMonth()]}, ${toBanglaDigits(now.getFullYear())}`;
-  let changed = false;
-  const nextQadaList = [...state.qadaList];
-
-  const nextWaqts = state.waqts.map((w) => {
-    const phase = getWaqtTimingPhase(w, now);
-    if (phase === 'past' && w.status === 'pending') {
-      const qadaEntryId = `${todayKey}_${w.id}`;
-      const qadaLabels = getWaqtDisplayLabels(w, now, true, 'bn');
-      if (!nextQadaList.some((q) => q.id === qadaEntryId)) {
-        nextQadaList.unshift({
-          id: qadaEntryId,
-          waqtId: w.id,
-          dateKey: todayKey,
-          date: dateStr,
-          day: dayBn,
-          arabic: qadaLabels.arabic,
-          bangla: qadaLabels.bangla,
-          isAutoQada: true,
-        });
-      }
-      changed = true;
-      return {
-        ...w,
-        status: 'auto-qada' as const,
-        autoQadaLogged: true,
-      };
-    }
-    return w;
-  });
-
-  if (!changed) return { nextState: state, changed: false };
-  return {
-    nextState: {
-      ...state,
-      waqts: nextWaqts,
-      qadaList: nextQadaList,
-    },
-    changed: true,
-  };
-}
-
 export function QadrProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [now, setNow] = useState<Date>(FIXED_SSR_DATE);
@@ -253,6 +215,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   const [soundPreset, setSoundPresetState] = useState<SoundPreset>('chime');
   const [waqtLocationSettings, setWaqtLocationSettingsState] =
     useState<WaqtLocationSettings>(DEFAULT_WAQT_LOCATION_SETTINGS);
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [quranReaderPrefs, setQuranReaderPrefsState] =
     useState<QuranReaderPrefs>(DEFAULT_QURAN_READER_PREFS);
   const [quranBookmarks, setQuranBookmarksState] = useState<QuranBookmark[]>(
@@ -289,7 +252,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
   const [offlineStats, setOfflineStats] = useState<OfflineProgressStats>({
     doneAssets: 0,
-    totalAssets: OfflinePackageEngine.APP_ASSET_URLS.length,
+    totalAssets: 1,
     doneQuran: 0,
     totalQuran: 145,
     percent: 0,
@@ -331,7 +294,11 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshOfflineStats = useCallback(() => {
-    setOfflineStats(OfflinePackageEngine.getProgressStats());
+    const stats = OfflinePackageEngine.getProgressStats();
+    if (stats.isComplete) {
+      OfflinePackageEngine.markPackageComplete();
+    }
+    setOfflineStats(stats);
     setOfflineRunning(OfflinePackageEngine.isRunning);
     setOfflinePaused(OfflinePackageEngine.isPaused);
     setOfflineError(OfflinePackageEngine.lastError);
@@ -356,8 +323,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           timings,
           lang
         );
-        const next: AppState = { ...appStateRef.current, waqts: updatedWaqts };
-        persistAppState(next);
+        persistAppState({ ...appStateRef.current, waqts: updatedWaqts });
         if (showUserToast) {
           SoundEngine.playSuccess();
           showToast(
@@ -449,6 +415,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           OfflinePackageEngine.isRunning = false;
           refreshOfflineStats();
           if (OfflinePackageEngine.getProgressStats().isComplete) {
+            OfflinePackageEngine.markPackageComplete();
             SoundEngine.playSuccess();
             showToast(
               '✅ ১০০% অফলাইন রেডি!',
@@ -540,18 +507,24 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
       const todayKey = getDateKey(currentNow);
       if (loaded.lastTrackedDateKey && loaded.lastTrackedDateKey !== todayKey) {
-        loaded.waqts = DEFAULT_WAQTS.map((w) => ({ ...w }));
+        loaded = resetWaqtsForNewDay(loaded, todayKey, initialLang);
+      } else {
+        loaded.lastTrackedDateKey = todayKey;
+        loaded.waqts = reformatWaqtsForLanguage(loaded.waqts, initialLang);
       }
-      loaded.lastTrackedDateKey = todayKey;
 
-      if (
-        (loaded.activeSection as string) === 'qibla' ||
-        !loaded.activeSection
-      ) {
+      const isValidSection = SECTIONS_META.some(
+        (s) => s.id === loaded.activeSection
+      );
+      if (!isValidSection) {
         loaded.activeSection = 'dashboard';
       }
 
-      const autoChecked = runAutoQadaTransitions(loaded, currentNow);
+      const autoChecked = runAutoQadaTransitions(
+        loaded,
+        currentNow,
+        initialLang
+      );
       loaded = autoChecked.nextState;
       persistAppState(loaded);
       applySectionCssVars(loaded.activeSection);
@@ -607,24 +580,26 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         setNow(tickNow);
         setNowMs(tickMs);
 
-        // Handle day rollover at midnight
         const tickDateKey = getDateKey(tickNow);
         let current = appStateRef.current;
         if (current.lastTrackedDateKey !== tickDateKey) {
-          current = {
-            ...current,
-            lastTrackedDateKey: tickDateKey,
-            waqts: DEFAULT_WAQTS.map((w) => ({ ...w })),
-          };
+          current = resetWaqtsForNewDay(
+            current,
+            tickDateKey,
+            langRef.current
+          );
           persistAppState(current);
         }
 
-        const checked = runAutoQadaTransitions(current, tickNow);
+        const checked = runAutoQadaTransitions(
+          current,
+          tickNow,
+          langRef.current
+        );
         if (checked.changed) {
           persistAppState(checked.nextState);
         }
 
-        // Prune expired undo deadlines
         setWaqtUndoDeadlines((prev) => {
           const entries = Object.entries(prev).filter(([, dl]) => dl > tickMs);
           return entries.length === Object.keys(prev).length
@@ -674,6 +649,11 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       if (typeof document !== 'undefined') {
         document.documentElement.lang = normalized;
       }
+      const cur = appStateRef.current;
+      persistAppState({
+        ...cur,
+        waqts: reformatWaqtsForLanguage(cur.waqts, normalized),
+      });
       SoundEngine.playTap();
       showToast(
         normalized === 'en'
@@ -684,7 +664,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           : 'সব সেকশন এবং কুরআনের অর্থ এখন বাংলায় প্রদর্শিত হচ্ছে'
       );
     },
-    [showToast]
+    [persistAppState, showToast]
   );
 
   const openCorrectionModal = useCallback((cfg: CorrectionModalConfig) => {
@@ -993,7 +973,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
               ? '🔓 আনলক ও কাজায় পাঠান'
               : '🔓 হ্যাঁ, আনলক করুন',
             className:
-              'btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-sm font-extrabold shadow-lg',
+              'btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-emerald-500 to-teal-500 text-slate-950 text-sm font-extrabold shadow-lg',
             onClick: () => {
               closeCorrectionModal();
               undoWaqtStatus(waqtId);
@@ -1017,56 +997,18 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     );
   }, [showToast, switchSection]);
 
-  const syncDailyWaqtsFromQada = (
-    cur: AppState,
-    qadaItem: QadaItem,
-    isCompleted: boolean
-  ) => {
-    const curNow = new Date();
-    const todayKey = getDateKey(curNow);
-    const itemDateKey =
-      qadaItem.dateKey ||
-      (typeof qadaItem.id === 'string' && qadaItem.id.includes('_')
-        ? qadaItem.id.split('_')[0]
-        : '');
-
-    if (itemDateKey !== todayKey) return cur.waqts;
-
-    let prayerKey =
-      qadaItem.waqtId ||
-      (typeof qadaItem.id === 'string' && qadaItem.id.includes('_')
-        ? qadaItem.id.split('_')[1]
-        : '');
-    if (!prayerKey) {
-      if (qadaItem.arabic === 'الفجر') prayerKey = 'fajr';
-      else if (qadaItem.arabic === 'الظهر' || qadaItem.arabic === 'الجمعة')
-        prayerKey = 'dhuhr';
-      else if (qadaItem.arabic === 'العصر') prayerKey = 'asr';
-      else if (qadaItem.arabic === 'المغرب') prayerKey = 'maghrib';
-      else if (qadaItem.arabic === 'العشاء') prayerKey = 'isha';
-    }
-
-    return cur.waqts.map((w) => {
-      if (w.id !== prayerKey) return w;
-      return {
-        ...w,
-        status: isCompleted
-          ? ('ada' as const)
-          : qadaItem.isAutoQada
-            ? ('auto-qada' as const)
-            : ('qada' as const),
-        autoQadaLogged: true,
-      };
-    });
-  };
-
   const resolveQadaItem = useCallback(
     (id: string) => {
       const cur = appStateRef.current;
       const target = cur.qadaList.find((q) => q.id === id);
       if (!target) return;
 
-      const nextWaqts = syncDailyWaqtsFromQada(cur, target, true);
+      const nextWaqts = syncDailyWaqtsFromQada(
+        cur.waqts,
+        target,
+        true,
+        new Date()
+      );
       setQadaResolveUndoDeadlines((prev) => ({
         ...prev,
         [target.id]: Date.now() + 10000,
@@ -1100,7 +1042,12 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const item = (cur.completedQadaList || []).find((q) => q.id === id);
       if (!item) return;
 
-      const nextWaqts = syncDailyWaqtsFromQada(cur, item, false);
+      const nextWaqts = syncDailyWaqtsFromQada(
+        cur.waqts,
+        item,
+        false,
+        new Date()
+      );
       setQadaResolveUndoDeadlines((prev) => {
         const copy = { ...prev };
         delete copy[id];
@@ -1145,7 +1092,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           {
             label: '🔓 হ্যাঁ, আনলক করুন',
             className:
-              'btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-sm font-extrabold shadow-lg',
+              'btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-purple-500 to-indigo-500 text-white text-sm font-extrabold shadow-lg',
             onClick: () => {
               closeCorrectionModal();
               undoResolvedQada(id);
@@ -1165,7 +1112,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const todayKey = getDateKey(new Date());
       const isFromTodayDashboard = item.id.startsWith(`${todayKey}_`);
 
-      const modalBtns = [
+      const modalBtns: CorrectionModalConfig['buttons'] = [
         {
           label: 'বাতিল',
           className:
@@ -1207,16 +1154,10 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       modalBtns.push({
         label: '💾 তথ্য সেভ করুন',
         className:
-          'btn-bubble px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold',
-        onClick: () => {
-          const dateEl = document.getElementById(
-            'modalQadaDateInput'
-          ) as HTMLInputElement | null;
-          const dayEl = document.getElementById(
-            'modalQadaDayInput'
-          ) as HTMLInputElement | null;
-          const newDate = dateEl?.value.trim() || '';
-          const newDay = dayEl?.value.trim() || '';
+          'btn-bubble px-4 py-2 rounded-xl bg-linear-to-r from-purple-500 to-indigo-600 text-white text-xs sm:text-sm font-extrabold',
+        onClick: (editedDate?: string, editedDay?: string) => {
+          const newDate = (editedDate ?? '').trim();
+          const newDay = (editedDay ?? '').trim();
           const cur = appStateRef.current;
           const nextQadaList = cur.qadaList.map((q) =>
             q.id === id
@@ -1471,8 +1412,10 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    setIsDetectingLocation(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setIsDetectingLocation(false);
         const lat = Number(pos.coords.latitude.toFixed(4));
         const lon = Number(pos.coords.longitude.toFixed(4));
         const next: WaqtLocationSettings = {
@@ -1489,6 +1432,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         refreshDailyPrayerTimesFromApi(true, next);
       },
       () => {
+        setIsDetectingLocation(false);
         const fallback: WaqtLocationSettings = {
           ...locSettingsRef.current,
           mode: 'city',
@@ -1605,35 +1549,34 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
             `${surahNameBn} • আয়াত ${toBanglaDigits(ayahNum)}`
           );
           return next;
-        } else {
-          const entry: QuranBookmark = {
-            refKey,
-            sourceType,
-            para: Number(paraNum) || 1,
-            surah: Number(surahNum) || 1,
-            ayah: Number(ayahNum) || 1,
-            surahNameBn:
-              surahNameBn || SURAH_NAMES_BN[surahNum] || `সূরা ${surahNum}`,
-            timestamp: Date.now(),
-          };
-          const next = [entry, ...prev];
-          saveQuranBookmarksList(next);
-          const lastPayload: QuranLastRead = {
-            para: entry.para,
-            surah: entry.surah,
-            ayah: entry.ayah,
-            surahNameBn: entry.surahNameBn,
-            updatedAt: entry.timestamp,
-          };
-          saveQuranLastReadStorage(lastPayload);
-          setQuranLastReadState(lastPayload);
-          SoundEngine.playSuccess();
-          showToast(
-            '🔖 বুকমার্ক সংরক্ষিত • এখানে শেষ করেছেন',
-            `${entry.surahNameBn} • আয়াত ${toBanglaDigits(entry.ayah)}`
-          );
-          return next;
         }
+        const entry: QuranBookmark = {
+          refKey,
+          sourceType,
+          para: Number(paraNum) || 1,
+          surah: Number(surahNum) || 1,
+          ayah: Number(ayahNum) || 1,
+          surahNameBn:
+            surahNameBn || SURAH_NAMES_BN[surahNum] || `সূরা ${surahNum}`,
+          timestamp: Date.now(),
+        };
+        const next = [entry, ...prev];
+        saveQuranBookmarksList(next);
+        const lastPayload: QuranLastRead = {
+          para: entry.para,
+          surah: entry.surah,
+          ayah: entry.ayah,
+          surahNameBn: entry.surahNameBn,
+          updatedAt: entry.timestamp,
+        };
+        saveQuranLastReadStorage(lastPayload);
+        setQuranLastReadState(lastPayload);
+        SoundEngine.playSuccess();
+        showToast(
+          '🔖 বুকমার্ক সংরক্ষিত • এখানে শেষ করেছেন',
+          `${entry.surahNameBn} • আয়াত ${toBanglaDigits(entry.ayah)}`
+        );
+        return next;
       });
     },
     [showToast]
@@ -1740,10 +1683,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     const en = langRef.current === 'en';
     if (typeof window === 'undefined') return;
     try {
-      const backupPayload = {
-        app: 'Qadr (ক্বদর)',
-        version: 1,
-        exportedAt: new Date().toISOString(),
+      const backupPayload = buildQadrBackupPayload({
         guestName,
         appUiLanguage: langRef.current,
         waqtLocationSettings: locSettingsRef.current,
@@ -1752,7 +1692,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         quranBookmarks,
         quranNotes,
         quranLastRead,
-      };
+      });
       const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
         type: 'application/json',
       });
@@ -1792,9 +1732,20 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const parsed = JSON.parse(String(e.target?.result || '{}'));
-          if (!parsed || typeof parsed !== 'object' || !parsed.appState) {
-            throw new Error('Invalid backup format');
+          const parsed = parseQadrBackupJson(String(e.target?.result || '{}'));
+
+          let restoredLang: UiLanguage = langRef.current;
+          if (
+            parsed.appUiLanguage === 'en' ||
+            parsed.appUiLanguage === 'bn'
+          ) {
+            restoredLang = parsed.appUiLanguage;
+            setAppUiLanguageState(restoredLang);
+            langRef.current = restoredLang;
+            safeLocalStorageSet(APP_UI_LANG_KEY, restoredLang);
+            if (typeof document !== 'undefined') {
+              document.documentElement.lang = restoredLang;
+            }
           }
 
           if (typeof parsed.guestName === 'string' && parsed.guestName.trim()) {
@@ -1803,14 +1754,12 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
             setGuestName(g);
           }
 
+          let nextLoc = locSettingsRef.current;
           if (
             parsed.waqtLocationSettings &&
             typeof parsed.waqtLocationSettings === 'object'
           ) {
-            const nextLoc = {
-              ...locSettingsRef.current,
-              ...parsed.waqtLocationSettings,
-            };
+            nextLoc = { ...nextLoc, ...parsed.waqtLocationSettings };
             setWaqtLocationSettingsState(nextLoc);
             locSettingsRef.current = nextLoc;
             saveWaqtLocationSettings(nextLoc);
@@ -1832,7 +1781,18 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
                 ...(parsed.appState.notifPrefs || {}),
               },
             };
+            const validSec = SECTIONS_META.some(
+              (s) => s.id === nextState.activeSection
+            );
+            if (!validSec) {
+              nextState.activeSection = 'dashboard';
+            }
+            nextState.waqts = reformatWaqtsForLanguage(
+              nextState.waqts,
+              restoredLang
+            );
             persistAppState(nextState);
+            applySectionCssVars(nextState.activeSection);
           }
 
           if (
@@ -1867,7 +1827,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
             setQuranLastReadState(parsed.quranLastRead);
           }
 
-          refreshDailyPrayerTimesFromApi(false);
+          refreshDailyPrayerTimesFromApi(false, nextLoc, restoredLang);
           SoundEngine.playSuccess();
           showToast(
             en
@@ -1922,6 +1882,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     soundEnabled,
     soundPreset,
     waqtLocationSettings,
+    isDetectingLocation,
     quranReaderPrefs,
     quranBookmarks,
     quranNotes,

@@ -52,7 +52,7 @@ export function DesktopSidebar() {
       {/* User Profile Mini Badge */}
       <div
         id="sidebarUserBadge"
-        className="mt-4 p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2"
+        className="mt-4 p-3 rounded-2xl bg-white/3 border border-white/10 flex items-center justify-between gap-2"
       >
         <div className="flex items-center gap-2.5 overflow-hidden">
           <div
@@ -90,7 +90,7 @@ export function DesktopSidebar() {
           type="button"
           onClick={() => switchSection('auth')}
           title={isEn ? 'Profile Name' : 'প্রোফাইল নাম'}
-          className="btn-bubble shrink-0 text-xs px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/25 to-amber-500/25 hover:from-emerald-500/35 hover:to-amber-500/35 border border-emerald-400/50 text-white font-bold transition"
+          className="btn-bubble shrink-0 text-xs px-3 py-1.5 rounded-xl bg-linear-to-r from-emerald-500/25 to-amber-500/25 hover:from-emerald-500/35 hover:to-amber-500/35 border border-emerald-400/50 text-white font-bold transition"
         >
           {u.isGuest
             ? guestName
@@ -107,7 +107,7 @@ export function DesktopSidebar() {
       </div>
 
       {/* App-Wide Language Switcher (বাংলা / English) */}
-      <div className="mt-3 p-2.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2">
+      <div className="mt-3 p-2.5 rounded-2xl bg-white/3 border border-white/10 flex items-center justify-between gap-2">
         <span
           id="sidebarLangLabel"
           className="text-xs font-semibold text-slate-300 pl-1"
@@ -158,7 +158,7 @@ export function DesktopSidebar() {
               className={`nav-pill-item w-full px-3.5 py-2.5 rounded-xl border text-left text-sm flex items-center gap-2.5 ${
                 isActive
                   ? 'nav-pill-active accent-bg text-slate-950 border-white/40'
-                  : 'bg-white/[0.02] border-white/10 text-slate-300 hover:bg-white/[0.06]'
+                  : 'bg-white/2 border-white/10 text-slate-300 hover:bg-white/6'
               }`}
             >
               <span className="nav-icon-bounce text-base">{sec.icon}</span>
@@ -204,7 +204,7 @@ export function DesktopSidebar() {
             {soundEnabled ? '🔊' : '🔇'}
           </span>
           <span
-            className="inline-flex items-end gap-[2px] h-3.5"
+            className="inline-flex items-end gap-0.5 h-3.5"
             aria-hidden="true"
           >
             <span className="eq-bar" />
@@ -240,7 +240,7 @@ export function MobileHeader() {
     : toBanglaDigits(pendingQadaCount);
 
   return (
-    <header className="lg:hidden sticky top-0 z-40 bg-[#090a0f]/85 backdrop-blur-xl border-b border-white/10">
+    <header className="lg:hidden sticky top-0 z-40 bg-cosmic/85 backdrop-blur-xl border-b border-white/10">
       <div className="flex items-center justify-between px-4 py-3 gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl accent-soft-bg border accent-border flex items-center justify-center text-xl font-arabic accent-text arabic-glow-pulse shrink-0">
@@ -268,7 +268,7 @@ export function MobileHeader() {
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Mobile Language Switcher */}
-          <div className="inline-flex p-0.5 rounded-full bg-white/[0.06] border border-white/15">
+          <div className="inline-flex p-0.5 rounded-full bg-white/6 border border-white/15">
             <button
               type="button"
               id="mobLangBnBtn"
@@ -311,7 +311,7 @@ export function MobileHeader() {
               {soundEnabled ? '🔊' : '🔇'}
             </span>
             <span
-              className="inline-flex items-end gap-[2px] h-3.5"
+              className="inline-flex items-end gap-0.5 h-3.5"
               aria-hidden="true"
             >
               <span className="eq-bar" />
@@ -325,7 +325,7 @@ export function MobileHeader() {
             id="mobileHeaderAuthBtn"
             type="button"
             onClick={() => switchSection('auth')}
-            className="btn-bubble guest-pill-animate px-3.5 py-2 rounded-full bg-gradient-to-r from-emerald-500/25 via-teal-500/20 to-amber-500/25 border border-emerald-400/65 text-xs font-extrabold text-white flex items-center gap-1.5 transition-all duration-300"
+            className="btn-bubble guest-pill-animate px-3.5 py-2 rounded-full bg-linear-to-r from-emerald-500/25 via-teal-500/20 to-amber-500/25 border border-emerald-400/65 text-xs font-extrabold text-white flex items-center gap-1.5 transition-all duration-300"
           >
             <span id="mobileHeaderAuthIcon" className="text-sm leading-none">
               {u.isGuest ? (guestName ? '👤' : '✨') : '✓'}
@@ -364,7 +364,7 @@ export function MobileHeader() {
               className={`nav-pill-item shrink-0 px-3.5 py-2 rounded-full border text-xs flex items-center gap-1.5 ${
                 isActive
                   ? 'nav-pill-active accent-bg text-slate-950 border-white/40'
-                  : 'bg-white/[0.04] border-white/10 text-slate-300'
+                  : 'bg-white/4 border-white/10 text-slate-300'
               }`}
             >
               <span className="nav-icon-bounce">{sec.icon}</span>

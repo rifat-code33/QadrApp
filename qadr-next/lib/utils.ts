@@ -265,7 +265,7 @@ export function getSalahPostureImagePath(
 ): string {
   const safeGender = gender === 'female' ? 'female' : 'male';
   const safeStep = stepKey === 'jalsa' ? 'tashahhud' : stepKey;
-  return `/images/${safeGender}-${safeStep}.jpg_2.jpg`;
+  return `/images/${safeGender}-${safeStep}.jpg`;
 }
 
 export function safeLocalStorageGet(key: string): string | null {

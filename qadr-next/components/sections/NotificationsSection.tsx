@@ -42,7 +42,7 @@ export default function NotificationsSection() {
           <button
             type="button"
             onClick={testSynthesizedSound}
-            className="btn-bubble px-5 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-500/25 flex items-center gap-2"
+            className="btn-bubble px-5 py-3 rounded-xl bg-linear-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-500/25 flex items-center gap-2"
           >
             {isEn ? '🔔 Preview Sound' : '🔔 সাউন্ড প্রিভিউ শুনুন'}
           </button>
@@ -61,7 +61,7 @@ export default function NotificationsSection() {
               className={
                 soundPreset === 'chime'
                   ? 'p-4 rounded-xl border accent-border accent-soft-bg text-left'
-                  : 'p-4 rounded-xl border border-white/10 bg-white/[0.03] text-left'
+                  : 'p-4 rounded-xl border border-white/10 bg-white/3 text-left'
               }
             >
               <span className="text-sm font-bold text-white block">
@@ -78,7 +78,7 @@ export default function NotificationsSection() {
               className={
                 soundPreset === 'bell'
                   ? 'p-4 rounded-xl border accent-border accent-soft-bg text-left'
-                  : 'p-4 rounded-xl border border-white/10 bg-white/[0.03] text-left'
+                  : 'p-4 rounded-xl border border-white/10 bg-white/3 text-left'
               }
             >
               <span className="text-sm font-bold text-white block">
@@ -95,7 +95,7 @@ export default function NotificationsSection() {
               className={
                 soundPreset === 'soft'
                   ? 'p-4 rounded-xl border accent-border accent-soft-bg text-left'
-                  : 'p-4 rounded-xl border border-white/10 bg-white/[0.03] text-left'
+                  : 'p-4 rounded-xl border border-white/10 bg-white/3 text-left'
               }
             >
               <span className="text-sm font-bold text-white block">
@@ -119,7 +119,7 @@ export default function NotificationsSection() {
             return (
               <div
                 key={w.id}
-                className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/10"
+                className="flex items-center justify-between p-4 rounded-2xl bg-white/3 border border-white/10"
               >
                 <div>
                   <span className="font-arabic text-xl text-white mr-2">

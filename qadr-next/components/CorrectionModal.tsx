@@ -88,7 +88,7 @@ function CorrectionModalInner({
             <button
               key={idx}
               type="button"
-              onClick={b.onClick}
+              onClick={() => b.onClick(dateVal, dayVal)}
               className={b.className}
             >
               {b.label}

@@ -101,7 +101,7 @@ export default function TasbihSection() {
           <button
             type="button"
             onClick={incrementTasbih}
-            className="btn-bubble relative w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-gradient-to-b from-amber-500/25 to-amber-900/30 border-2 border-amber-400/70 shadow-[0_0_45px_rgba(245,158,11,0.3)] flex flex-col items-center justify-center select-none"
+            className="btn-bubble relative w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-linear-to-b from-amber-500/25 to-amber-900/30 border-2 border-amber-400/70 shadow-[0_0_45px_rgba(245,158,11,0.3)] flex flex-col items-center justify-center select-none"
           >
             <span
               id="tasbihCurrentCount"

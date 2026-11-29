@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { PARA_NAMES_META } from '@/lib/constants';
 import { useQadr } from '@/lib/app-context';
 import { OfflinePackageEngine } from '@/lib/offline-package';
-import { fetchVerifiedParaBundle, getQuranCache } from '@/lib/quran-service';
+import { fetchVerifiedParaBundle } from '@/lib/quran-service';
 import type { ParaBundle } from '@/lib/types';
 import { toBanglaDigits } from '@/lib/utils';
 import {
@@ -16,6 +16,7 @@ import {
 
 export default function QuranParaSection() {
   const {
+    mounted,
     isEn,
     appUiLanguage,
     quranReaderPrefs,
@@ -25,6 +26,7 @@ export default function QuranParaSection() {
     resumeQuranLastRead,
     pendingScrollAyahId,
     clearPendingScrollAyah,
+    refreshOfflineStats,
   } = useQadr();
 
   const [reloadTick, setReloadTick] = useState(0);
@@ -46,6 +48,7 @@ export default function QuranParaSection() {
       .then((res) => {
         if (!cancelled) {
           setFetchState({ loadedKey: currentKey, bundle: res, error: false });
+          refreshOfflineStats();
         }
       })
       .catch(() => {
@@ -57,7 +60,7 @@ export default function QuranParaSection() {
     return () => {
       cancelled = true;
     };
-  }, [activeParaNumber, appUiLanguage, currentKey]);
+  }, [activeParaNumber, appUiLanguage, currentKey, refreshOfflineStats]);
 
   useEffect(() => {
     if (!loading && bundle && pendingScrollAyahId) {
@@ -166,8 +169,7 @@ export default function QuranParaSection() {
               const isActive = activeParaNumber === p.num;
               const isLastReadPara = lastParaNum === p.num;
               const isCached =
-                Boolean(getQuranCache(`juz_${p.num}`)) ||
-                OfflinePackageEngine.hasKey(`juz_${p.num}`);
+                mounted && OfflinePackageEngine.hasKey(`juz_${p.num}`);
 
               return (
                 <button
