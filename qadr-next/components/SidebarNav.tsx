@@ -1,0 +1,385 @@
+'use client';
+
+import { SECTIONS_META } from '@/lib/constants';
+import { useQadr } from '@/lib/app-context';
+import { toBanglaDigits } from '@/lib/utils';
+
+export function DesktopSidebar() {
+  const {
+    appState,
+    isEn,
+    guestName,
+    soundEnabled,
+    switchSection,
+    setAppUiLanguage,
+    toggleGlobalSound,
+  } = useQadr();
+
+  const u = appState.user || { name: 'গেস্ট ইউজার', isGuest: true };
+  const defaultGuestLabel = isEn ? 'Guest User' : 'গেস্ট ইউজার';
+  const effectiveGuestName =
+    guestName ||
+    (u.name && u.name !== 'গেস্ট ইউজার' && u.name !== 'Guest User'
+      ? u.name
+      : defaultGuestLabel);
+  const displayName = u.isGuest
+    ? effectiveGuestName
+    : u.name || defaultGuestLabel;
+  const initial = displayName.trim().charAt(0).toUpperCase() || 'G';
+
+  const pendingQadaCount = Array.isArray(appState.qadaList)
+    ? appState.qadaList.length
+    : 0;
+  const badgeCountText = isEn
+    ? String(pendingQadaCount)
+    : toBanglaDigits(pendingQadaCount);
+
+  return (
+    <aside className="hidden lg:flex lg:flex-col lg:w-72 shrink-0 p-5 border-r border-white/10 bg-black/30 backdrop-blur-xl sticky top-0 h-screen">
+      {/* Brand Header */}
+      <div className="flex items-center gap-3 pb-5 border-b border-white/10">
+        <div className="w-11 h-11 rounded-2xl accent-soft-bg border accent-border flex items-center justify-center text-2xl font-arabic accent-text accent-glow arabic-glow-pulse">
+          ص
+        </div>
+        <div>
+          <h1 className="font-arabic text-2xl font-bold tracking-wide leading-none dynamic-title-glow">
+            Qadr (ক্বদর)
+          </h1>
+          <p className="text-xs text-slate-400 mt-1">Qadr • Salah &amp; Qada</p>
+        </div>
+      </div>
+
+      {/* User Profile Mini Badge */}
+      <div
+        id="sidebarUserBadge"
+        className="mt-4 p-3 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-2.5 overflow-hidden">
+          <div
+            id="userAvatarInitial"
+            className="w-9 h-9 rounded-full accent-bg text-slate-950 font-bold flex items-center justify-center shrink-0"
+          >
+            {u.isGuest ? (guestName ? initial : 'G') : initial}
+          </div>
+          <div className="truncate">
+            <p
+              id="sidebarUserName"
+              className="text-sm font-semibold text-white truncate"
+            >
+              {displayName}
+            </p>
+            <p
+              id="sidebarUserMeta"
+              className="text-[11px] text-amber-300/90 truncate"
+            >
+              {u.isGuest
+                ? guestName
+                  ? isEn
+                    ? 'Guest Mode • Name Saved'
+                    : 'গেস্ট মোড • নাম সংরক্ষিত'
+                  : isEn
+                    ? 'Guest Mode • Sign In'
+                    : 'গেস্ট মোড • লোকাল স্টোরেজ'
+                : u.contact ||
+                  (isEn ? 'Verified Account' : 'ভেরিফাইড অ্যাকাউন্ট')}
+            </p>
+          </div>
+        </div>
+        <button
+          id="sidebarAuthBtn"
+          type="button"
+          onClick={() => switchSection('auth')}
+          title={isEn ? 'Profile Name' : 'প্রোফাইল নাম'}
+          className="btn-bubble shrink-0 text-xs px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/25 to-amber-500/25 hover:from-emerald-500/35 hover:to-amber-500/35 border border-emerald-400/50 text-white font-bold transition"
+        >
+          {u.isGuest
+            ? guestName
+              ? isEn
+                ? 'Name / Profile'
+                : 'নাম সেভ'
+              : isEn
+                ? 'Save Name'
+                : 'নাম সেভ'
+            : isEn
+              ? 'Profile'
+              : 'প্রোফাইল'}
+        </button>
+      </div>
+
+      {/* App-Wide Language Switcher (বাংলা / English) */}
+      <div className="mt-3 p-2.5 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2">
+        <span
+          id="sidebarLangLabel"
+          className="text-xs font-semibold text-slate-300 pl-1"
+        >
+          🌐 ভাষা / Language
+        </span>
+        <div className="inline-flex p-1 rounded-xl bg-black/50 border border-white/15">
+          <button
+            type="button"
+            id="deskLangBnBtn"
+            onClick={() => setAppUiLanguage('bn')}
+            className={
+              !isEn
+                ? 'btn-bubble px-2.5 py-1 rounded-lg text-xs font-extrabold accent-bg text-slate-950 transition'
+                : 'btn-bubble px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition'
+            }
+          >
+            বাংলা
+          </button>
+          <button
+            type="button"
+            id="deskLangEnBtn"
+            onClick={() => setAppUiLanguage('en')}
+            className={
+              isEn
+                ? 'btn-bubble px-2.5 py-1 rounded-lg text-xs font-extrabold accent-bg text-slate-950 transition'
+                : 'btn-bubble px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition'
+            }
+          >
+            English
+          </button>
+        </div>
+      </div>
+
+      {/* 12 Sections Nav List */}
+      <nav
+        id="desktopNav"
+        className="mt-4 flex-1 overflow-y-auto space-y-1.5 pr-1 no-scrollbar"
+      >
+        {SECTIONS_META.map((sec) => {
+          const isActive = appState.activeSection === sec.id;
+          const secTitle = isEn ? sec.labelEn || sec.label : sec.label;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => switchSection(sec.id)}
+              className={`nav-pill-item w-full px-3.5 py-2.5 rounded-xl border text-left text-sm flex items-center gap-2.5 ${
+                isActive
+                  ? 'nav-pill-active accent-bg text-slate-950 border-white/40'
+                  : 'bg-white/[0.02] border-white/10 text-slate-300 hover:bg-white/[0.06]'
+              }`}
+            >
+              <span className="nav-icon-bounce text-base">{sec.icon}</span>
+              <span
+                className={
+                  isActive ? 'text-slate-950 font-extrabold' : 'nav-text-shimmer'
+                }
+              >
+                {secTitle}
+              </span>
+              {sec.id === 'qada' && pendingQadaCount > 0 ? (
+                <span
+                  className={`ml-auto px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    isActive
+                      ? 'bg-slate-950 text-white'
+                      : 'bg-purple-500/30 text-purple-200'
+                  }`}
+                >
+                  {badgeCountText}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Footer Sound Toggle */}
+      <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
+        <span id="sidebarSoundText">
+          {isEn ? 'Sound & Haptics' : 'সাউন্ড ও ভাইব্রেশন'}
+        </span>
+        <button
+          id="globalSoundBtn"
+          type="button"
+          onClick={toggleGlobalSound}
+          className={
+            soundEnabled
+              ? 'btn-bubble sound-active px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-semibold flex items-center gap-2 shadow-[0_0_15px_rgba(16,185,129,0.2)] transition'
+              : 'btn-bubble sound-muted px-3.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-300 font-semibold flex items-center gap-2 transition'
+          }
+        >
+          <span id="globalSoundIcon" className="text-sm">
+            {soundEnabled ? '🔊' : '🔇'}
+          </span>
+          <span
+            className="inline-flex items-end gap-[2px] h-3.5"
+            aria-hidden="true"
+          >
+            <span className="eq-bar" />
+            <span className="eq-bar" />
+            <span className="eq-bar" />
+          </span>
+          <span id="globalSoundLabel">
+            {soundEnabled ? (isEn ? 'On' : 'চালু') : isEn ? 'Muted' : 'মিউট'}
+          </span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+export function MobileHeader() {
+  const {
+    appState,
+    isEn,
+    guestName,
+    soundEnabled,
+    switchSection,
+    setAppUiLanguage,
+    toggleGlobalSound,
+  } = useQadr();
+
+  const u = appState.user || { name: 'গেস্ট ইউজার', isGuest: true };
+  const pendingQadaCount = Array.isArray(appState.qadaList)
+    ? appState.qadaList.length
+    : 0;
+  const badgeCountText = isEn
+    ? String(pendingQadaCount)
+    : toBanglaDigits(pendingQadaCount);
+
+  return (
+    <header className="lg:hidden sticky top-0 z-40 bg-[#090a0f]/85 backdrop-blur-xl border-b border-white/10">
+      <div className="flex items-center justify-between px-4 py-3 gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl accent-soft-bg border accent-border flex items-center justify-center text-xl font-arabic accent-text arabic-glow-pulse shrink-0">
+            ص
+          </div>
+          <div className="truncate">
+            <span className="font-arabic text-xl font-bold block leading-none dynamic-title-glow">
+              Qadr (ক্বদর)
+            </span>
+            <span
+              id="mobileUserSubtitle"
+              className="text-[11px] text-slate-400 truncate block"
+            >
+              {u.isGuest
+                ? guestName
+                  ? isEn
+                    ? `Welcome, ${guestName} (Guest)`
+                    : `স্বাগতম, ${guestName} (গেস্ট)`
+                  : 'Qadr (ক্বদর)'
+                : isEn
+                  ? `Welcome, ${u.name}`
+                  : `স্বাগতম, ${u.name}`}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Mobile Language Switcher */}
+          <div className="inline-flex p-0.5 rounded-full bg-white/[0.06] border border-white/15">
+            <button
+              type="button"
+              id="mobLangBnBtn"
+              onClick={() => setAppUiLanguage('bn')}
+              className={
+                !isEn
+                  ? 'btn-bubble px-2 py-1 rounded-full text-[11px] font-extrabold accent-bg text-slate-950 transition'
+                  : 'btn-bubble px-2 py-1 rounded-full text-[11px] font-bold text-slate-300 transition'
+              }
+            >
+              বাং
+            </button>
+            <button
+              type="button"
+              id="mobLangEnBtn"
+              onClick={() => setAppUiLanguage('en')}
+              className={
+                isEn
+                  ? 'btn-bubble px-2 py-1 rounded-full text-[11px] font-extrabold accent-bg text-slate-950 transition'
+                  : 'btn-bubble px-2 py-1 rounded-full text-[11px] font-bold text-slate-300 transition'
+              }
+            >
+              EN
+            </button>
+          </div>
+
+          {/* Dynamic Animated Sound Button */}
+          <button
+            id="mobileSoundBtn"
+            type="button"
+            onClick={toggleGlobalSound}
+            aria-label="সাউন্ড চালু বা বন্ধ করুন"
+            className={
+              soundEnabled
+                ? 'btn-bubble sound-active relative px-3 py-2 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.22)] flex items-center gap-1.5 transition-all duration-300'
+                : 'btn-bubble sound-muted relative px-3 py-2 rounded-full bg-rose-500/15 border border-rose-400/45 text-rose-300 flex items-center gap-1.5 transition-all duration-300'
+            }
+          >
+            <span id="mobileSoundIcon" className="text-sm leading-none">
+              {soundEnabled ? '🔊' : '🔇'}
+            </span>
+            <span
+              className="inline-flex items-end gap-[2px] h-3.5"
+              aria-hidden="true"
+            >
+              <span className="eq-bar" />
+              <span className="eq-bar" />
+              <span className="eq-bar" />
+            </span>
+          </button>
+
+          {/* Dynamic Guest Mode Profile Pill Button */}
+          <button
+            id="mobileHeaderAuthBtn"
+            type="button"
+            onClick={() => switchSection('auth')}
+            className="btn-bubble guest-pill-animate px-3.5 py-2 rounded-full bg-gradient-to-r from-emerald-500/25 via-teal-500/20 to-amber-500/25 border border-emerald-400/65 text-xs font-extrabold text-white flex items-center gap-1.5 transition-all duration-300"
+          >
+            <span id="mobileHeaderAuthIcon" className="text-sm leading-none">
+              {u.isGuest ? (guestName ? '👤' : '✨') : '✓'}
+            </span>
+            <span
+              id="mobileHeaderAuthText"
+              className="nav-text-shimmer tracking-wide"
+            >
+              {u.isGuest
+                ? guestName
+                  ? isEn
+                    ? `${guestName} • Guest`
+                    : `${guestName} • গেস্ট`
+                  : isEn
+                    ? 'Guest Mode'
+                    : 'গেস্ট মোড'
+                : u.name}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable 12-Section Pill Bar */}
+      <nav
+        id="mobileNav"
+        className="flex items-center gap-2 px-4 pb-3 overflow-x-auto no-scrollbar"
+      >
+        {SECTIONS_META.map((sec) => {
+          const isActive = appState.activeSection === sec.id;
+          const secTitle = isEn ? sec.labelEn || sec.label : sec.label;
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => switchSection(sec.id)}
+              className={`nav-pill-item shrink-0 px-3.5 py-2 rounded-full border text-xs flex items-center gap-1.5 ${
+                isActive
+                  ? 'nav-pill-active accent-bg text-slate-950 border-white/40'
+                  : 'bg-white/[0.04] border-white/10 text-slate-300'
+              }`}
+            >
+              <span className="nav-icon-bounce">{sec.icon}</span>
+              <span className={isActive ? 'text-slate-950 font-extrabold' : ''}>
+                {secTitle}
+              </span>
+              {sec.id === 'qada' && pendingQadaCount > 0 ? (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-black/30 text-white">
+                  {badgeCountText}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </nav>
+    </header>
+  );
+}

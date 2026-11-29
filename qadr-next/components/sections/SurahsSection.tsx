@@ -1,0 +1,406 @@
+'use client';
+
+import type { CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
+import { SURAH_NAMES_BN } from '@/lib/constants';
+import { useQadr } from '@/lib/app-context';
+import { OfflinePackageEngine } from '@/lib/offline-package';
+import {
+  fetchSurahMetadataList,
+  fetchVerifiedSurahBundle,
+  getQuranCache,
+} from '@/lib/quran-service';
+import { SoundEngine } from '@/lib/sound-engine';
+import type { SurahBundle, SurahMeta } from '@/lib/types';
+import { toBanglaDigits } from '@/lib/utils';
+import {
+  AyahCard,
+  QuranReadingToolbar,
+  QuranSavedDrawer,
+} from './QuranToolbar';
+
+export default function SurahsSection() {
+  const {
+    isEn,
+    appUiLanguage,
+    quranReaderPrefs,
+    activeSurahNumber,
+    setActiveSurahNumber,
+    pendingScrollAyahId,
+    clearPendingScrollAyah,
+  } = useQadr();
+
+  const [surahList, setSurahList] = useState<SurahMeta[]>([]);
+  const [lengthFilter, setLengthFilter] = useState<'all' | 'large' | 'short'>(
+    'all'
+  );
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [reloadTick, setReloadTick] = useState(0);
+  const currentKey = activeSurahNumber
+    ? `${activeSurahNumber}_${appUiLanguage}_${reloadTick}`
+    : '';
+  const [fetchState, setFetchState] = useState<{
+    loadedKey: string;
+    bundle: SurahBundle | null;
+    error: boolean;
+  }>({ loadedKey: '', bundle: null, error: false });
+
+  const loadingSurah =
+    Boolean(activeSurahNumber) && fetchState.loadedKey !== currentKey;
+  const surahBundle = activeSurahNumber ? fetchState.bundle : null;
+  const surahError =
+    Boolean(activeSurahNumber) &&
+    fetchState.loadedKey === currentKey &&
+    fetchState.error;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchSurahMetadataList().then((list) => {
+      if (!cancelled) setSurahList(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activeSurahNumber) return;
+    let cancelled = false;
+
+    fetchVerifiedSurahBundle(activeSurahNumber, appUiLanguage)
+      .then((res) => {
+        if (!cancelled) {
+          setFetchState({ loadedKey: currentKey, bundle: res, error: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFetchState({ loadedKey: currentKey, bundle: null, error: true });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSurahNumber, appUiLanguage, currentKey]);
+
+  useEffect(() => {
+    if (!loadingSurah && surahBundle && pendingScrollAyahId) {
+      const timer = setTimeout(() => {
+        const el = document.getElementById(pendingScrollAyahId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        clearPendingScrollAyah();
+      }, 160);
+      return () => clearTimeout(timer);
+    }
+  }, [loadingSurah, surahBundle, pendingScrollAyahId, clearPendingScrollAyah]);
+
+  const themeClass =
+    quranReaderPrefs.theme === 'royal'
+      ? 'qr-theme-royal'
+      : quranReaderPrefs.theme === 'parchment'
+        ? 'qr-theme-parchment'
+        : '';
+
+  const query = searchQuery.trim().toLowerCase();
+  const filtered = surahList.filter((s) => {
+    if (lengthFilter === 'large' && s.numberOfAyahs <= 20) return false;
+    if (lengthFilter === 'short' && s.numberOfAyahs > 20) return false;
+    if (!query) return true;
+    return (
+      String(s.number) === query ||
+      toBanglaDigits(s.number).includes(query) ||
+      s.banglaName.toLowerCase().includes(query) ||
+      s.englishName.toLowerCase().includes(query) ||
+      s.name.includes(query)
+    );
+  });
+
+  const activeCls =
+    'btn-bubble px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold accent-bg text-slate-950 shadow-md';
+  const inactiveCls =
+    'btn-bubble px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white/5 border border-white/10 text-slate-300 hover:text-white';
+
+  const bnTitle = activeSurahNumber
+    ? SURAH_NAMES_BN[activeSurahNumber] || `সূরা ${activeSurahNumber}`
+    : '';
+
+  return (
+    <section
+      id="sec-surahs"
+      className={`app-section section-fade-in space-y-6 quran-reader-scope ${themeClass}`}
+      style={
+        {
+          '--qr-font-scale': String(quranReaderPrefs.fontScale || 1),
+        } as CSSProperties
+      }
+    >
+      <div className="glass-card p-6 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider px-3 py-1 rounded-full accent-soft-bg accent-text">
+              {isEn
+                ? 'سُوَرُ الْقُرْآنِ • 114 SURAHS'
+                : 'سُوَرُ الْقُرْآنِ • ১১৪টি সূরা সমূহ'}
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white mt-2">
+              {isEn
+                ? 'Surahs Directory (Long & Short Surahs)'
+                : 'সূরা সমূহ (বড় ও ছোট সূরা)'}
+            </h2>
+            <p className="text-sm text-slate-400 mt-1">
+              {isEn
+                ? 'Choose short Surahs for daily Salah or read full long Surahs'
+                : 'নামাজে পাঠের জন্য ছোট সূরা অথবা সম্পূর্ণ বড় সূরা বেছে নিয়ে পড়ুন'}
+            </p>
+          </div>
+
+          {activeSurahNumber ? (
+            <button
+              id="backToSurahListBtn"
+              type="button"
+              onClick={() => {
+                setActiveSurahNumber(null);
+                SoundEngine.playTap();
+              }}
+              className="btn-bubble px-4 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/45 text-amber-200 text-xs sm:text-sm font-bold self-start sm:self-center"
+            >
+              {isEn ? '← Back to All Surahs' : '← সকল সূরার তালিকায় ফিরুন'}
+            </button>
+          ) : null}
+        </div>
+
+        {/* Customizable Reading Theme & Display Toolbar */}
+        <div id="quranToolbarSurah" className="mt-5">
+          <QuranReadingToolbar />
+        </div>
+
+        {/* Saved Bookmarks & Notes Drawer */}
+        <div id="quranSavedDrawerSurah" className="mt-4">
+          <QuranSavedDrawer />
+        </div>
+
+        {/* Filter Tabs & Search Bar */}
+        {!activeSurahNumber ? (
+          <div id="surahFilterControls" className="mt-5 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                id="surahFilterAllBtn"
+                type="button"
+                onClick={() => {
+                  setLengthFilter('all');
+                  SoundEngine.playTap();
+                }}
+                className={lengthFilter === 'all' ? activeCls : inactiveCls}
+              >
+                {isEn ? 'All Surahs (114)' : 'সব সূরা (১১৪)'}
+              </button>
+              <button
+                id="surahFilterLargeBtn"
+                type="button"
+                onClick={() => {
+                  setLengthFilter('large');
+                  SoundEngine.playTap();
+                }}
+                className={lengthFilter === 'large' ? activeCls : inactiveCls}
+              >
+                {isEn
+                  ? '📜 Long Surahs (> 20 Ayahs)'
+                  : '📜 বড় সূরা (> ২০ আয়াত)'}
+              </button>
+              <button
+                id="surahFilterShortBtn"
+                type="button"
+                onClick={() => {
+                  setLengthFilter('short');
+                  SoundEngine.playTap();
+                }}
+                className={lengthFilter === 'short' ? activeCls : inactiveCls}
+              >
+                {isEn
+                  ? '🕌 Short Surahs (≤ 20 Ayahs)'
+                  : '🕌 ছোট সূরা (≤ ২০ আয়াত)'}
+              </button>
+            </div>
+
+            <div>
+              <input
+                id="surahSearchInput"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={
+                  isEn
+                    ? 'Search Surah by name or number (e.g., Fatiha, Ikhlas, Mulk, 112)...'
+                    : 'সূরার নাম বা নম্বর লিখে খুঁজুন (যেমন: ফাতিহা, ইখলাস, Mulk, 112)...'
+                }
+                className="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-400"
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Surah Directory Grid OR Active Surah Reader */}
+      {!activeSurahNumber ? (
+        <div
+          id="surahDirectoryGrid"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
+        >
+          {filtered.length === 0 ? (
+            <div className="col-span-full glass-card p-6 text-center text-sm text-slate-400">
+              {isEn ? 'No matching Surah found' : 'কোনো সূরা খুঁজে পাওয়া যায়নি'}
+            </div>
+          ) : (
+            filtered.map((s) => {
+              const isShort = s.numberOfAyahs <= 20;
+              const isCached =
+                Boolean(getQuranCache(`surah_${s.number}`)) ||
+                OfflinePackageEngine.hasKey(`surah_${s.number}`);
+              const revLabel = isEn
+                ? s.revelationType === 'মাক্কী'
+                  ? 'Meccan'
+                  : 'Medinan'
+                : s.revelationType;
+
+              return (
+                <button
+                  key={s.number}
+                  type="button"
+                  onClick={() => setActiveSurahNumber(s.number)}
+                  className="gradient-border-card p-4 text-left flex items-center justify-between gap-3 transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                      {isEn ? s.number : toBanglaDigits(s.number)}
+                    </div>
+                    <div className="truncate">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm sm:text-base font-bold text-white truncate">
+                          {isEn ? s.englishName : s.banglaName}
+                        </span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full ${
+                            isShort
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-purple-500/20 text-purple-200'
+                          }`}
+                        >
+                          {isShort
+                            ? isEn
+                              ? 'Short'
+                              : 'ছোট সূরা'
+                            : isEn
+                              ? 'Long'
+                              : 'বড় সূরা'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {isEn
+                          ? `${revLabel} • Ayahs: ${s.numberOfAyahs}${isCached ? ' • ✓ Offline' : ''}`
+                          : `${revLabel} • আয়াত: ${toBanglaDigits(s.numberOfAyahs)} টি ${isCached ? '• ✓ অফলাইন' : ''}`}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className="font-arabic text-xl text-amber-300 shrink-0"
+                    dir="rtl"
+                  >
+                    {s.name}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        <div id="surahReaderContainer" className="space-y-4">
+          {loadingSurah ? (
+            <div className="glass-card p-8 text-center space-y-3">
+              <div className="w-10 h-10 mx-auto rounded-full border-4 border-amber-400/30 border-t-amber-400 animate-spin" />
+              <p className="text-sm font-bold text-amber-300">
+                {isEn
+                  ? `Loading Surah ${activeSurahNumber}...`
+                  : `সূরা ${bnTitle} লোড হচ্ছে...`}
+              </p>
+              <p className="text-xs text-slate-400">
+                {isEn
+                  ? 'Fetching authentic Uthmani Arabic, transliteration & verified translation'
+                  : 'বিশুদ্ধ উসমানী আরবি, উচ্চারণ ও বাংলা অনুবাদ আনা হচ্ছে'}
+              </p>
+            </div>
+          ) : surahError || !surahBundle ? (
+            <div className="glass-card p-6 text-center space-y-3 border border-rose-400/40">
+              <p className="text-sm font-bold text-rose-300">
+                {isEn
+                  ? 'Unable to load Surah offline or network unavailable.'
+                  : 'সূরাটি লোড করা সম্ভব হয়নি (ইন্টারনেট সংযোগ পরীক্ষা করুন)।'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setReloadTick((n) => n + 1)}
+                className="btn-bubble px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold"
+              >
+                {isEn ? 'Retry' : 'আবার চেষ্টা করুন'}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="glass-card p-6 text-center space-y-2 border border-amber-400/40">
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-200">
+                  {isEn
+                    ? `Surah ${surahBundle.number} • ${surahBundle.revelationType === 'মাক্কী' ? 'Meccan' : 'Medinan'} • Ayahs: ${surahBundle.numberOfAyahs}`
+                    : `সূরা ${toBanglaDigits(surahBundle.number)} • ${surahBundle.revelationType} • আয়াত: ${toBanglaDigits(surahBundle.numberOfAyahs)} টি`}
+                </span>
+                <h3 className="font-arabic text-3xl sm:text-4xl font-bold text-white pt-1">
+                  {surahBundle.arabicName}
+                </h3>
+                <p className="text-base sm:text-lg font-bold text-amber-300">
+                  {isEn
+                    ? `${surahBundle.englishName} (${surahBundle.banglaName})`
+                    : `${surahBundle.banglaName} (${surahBundle.englishName})`}
+                </p>
+                {surahBundle.number !== 1 && surahBundle.number !== 9 ? (
+                  <p
+                    className="font-arabic text-2xl text-emerald-300 pt-2"
+                    dir="rtl"
+                  >
+                    بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                  </p>
+                ) : null}
+              </div>
+
+              {surahBundle.ayahs.map((a) => (
+                <AyahCard
+                  key={`${surahBundle.number}-${a.numberInSurah}`}
+                  id={`surah-ayah-${surahBundle.number}-${a.numberInSurah}`}
+                  sourceType="surah"
+                  paraNum={a.juz || 1}
+                  surahNum={surahBundle.number}
+                  ayahNum={a.numberInSurah}
+                  surahLabel={
+                    isEn ? surahBundle.englishName : surahBundle.banglaName
+                  }
+                  badgeText={
+                    isEn
+                      ? `Ayah ${a.numberInSurah} • Para ${a.juz}`
+                      : `আয়াত ${toBanglaDigits(a.numberInSurah)} • পারা ${toBanglaDigits(a.juz)}`
+                  }
+                  arabic={a.arabic}
+                  transliteration={a.transliteration}
+                  banglaMeaning={a.bangla}
+                  englishMeaning={a.english}
+                  animationDelayMs={Math.min(a.numberInSurah * 18, 280)}
+                  badgeAccentTone="amber"
+                />
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
