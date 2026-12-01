@@ -83,6 +83,11 @@ export const metadata: Metadata = {
   title: 'Qadr (ক্বদর)',
   description:
     'Qadr (ক্বদর) — Islamic Salah & Qada Tracker, 30-Para & 114-Surah Quran Reader, Tasbih, Masnoon Duas, Hijri Calendar & Fasting Tracker.',
+  icons: {
+    icon: '/images/app-logo.jpg',
+    apple: '/images/app-logo.jpg',
+  },
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({
@@ -94,6 +99,7 @@ export default function RootLayout({
     <html
       lang="bn"
       className={`dark ${fontVars}`}
+      data-app-theme="cosmic"
       suppressHydrationWarning
     >
       <body className="antialiased selection:bg-emerald-500/30 selection:text-white">

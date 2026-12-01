@@ -81,7 +81,7 @@ export default function FastingSection() {
         {/* 30 Days Ramadan Grid */}
         <div
           id="ramadanDaysGrid"
-          className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-10 gap-2.5 mt-6"
+          className="mt-6 grid grid-cols-3 gap-2.5 min-[480px]:grid-cols-5 sm:grid-cols-6 md:grid-cols-10"
         >
           {Array.from({ length: 30 }, (_, idx) => {
             const d = idx + 1;
@@ -158,8 +158,8 @@ export default function FastingSection() {
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 bg-white/2 p-3 rounded-xl border border-white/10">
-          <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/2 p-3 text-xs text-slate-300">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-orange-400" /> রোজা
               রাখা হয়েছে
@@ -176,7 +176,7 @@ export default function FastingSection() {
           <button
             type="button"
             onClick={clearCurrentMonthNofol}
-            className="text-xs text-slate-400 hover:text-rose-300 underline"
+            className="min-h-10 whitespace-nowrap text-xs text-slate-400 hover:text-rose-300 underline"
           >
             {isEn ? 'Reset This Month' : 'এই মাসের হিসাব রিসেট'}
           </button>

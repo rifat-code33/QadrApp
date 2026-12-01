@@ -110,8 +110,8 @@ export default function DashboardSection() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 self-start sm:self-center">
-            <div className="px-4 py-2.5 rounded-2xl bg-black/45 border border-emerald-400/30 text-right">
+          <div className="grid w-full grid-cols-2 gap-2 self-start sm:w-auto sm:gap-3 sm:self-center">
+            <div className="min-w-0 rounded-2xl border border-emerald-400/30 bg-black/45 px-3 py-2.5 text-right sm:px-4">
               <span className="text-[11px] text-slate-400 block">
                 {isEn ? 'Live Time' : 'লাইভ সময়'}
               </span>
@@ -122,7 +122,7 @@ export default function DashboardSection() {
                 {clockStr}
               </strong>
             </div>
-            <div className="px-4 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-right">
+            <div className="min-w-0 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2.5 text-right sm:px-4">
               <span className="text-[11px] text-emerald-200 block">
                 {isEn ? "Today's Completed" : 'আজকের আদায়'}
               </span>
@@ -136,7 +136,7 @@ export default function DashboardSection() {
           </div>
         </div>
 
-        <div className="mt-4 flex items-center justify-between text-xs text-slate-300">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
           <span>
             {isEn ? 'Pending Qada Prayers: ' : 'বাকি কাজা নামাজ: '}
             <strong id="dashQadaBadge" className="text-purple-300 font-bold">
@@ -148,7 +148,7 @@ export default function DashboardSection() {
           <button
             type="button"
             onClick={() => switchSection('qada')}
-            className="text-emerald-300 hover:underline font-semibold"
+            className="min-h-10 whitespace-nowrap text-emerald-300 hover:underline font-semibold"
           >
             {isEn ? 'Open Qada Ledger →' : 'কাজা খাতা দেখুন →'}
           </button>
@@ -187,7 +187,7 @@ export default function DashboardSection() {
               }`}
             >
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5 shrink-0">
+                <div className="flex min-w-0 items-start gap-3.5">
                   <div
                     className={`w-11 h-11 rounded-2xl ${
                       phase === 'active'
@@ -199,8 +199,8 @@ export default function DashboardSection() {
                   >
                     {fmtNum(idx + 1)}
                   </div>
-                  <div>
-                    <div className="flex items-baseline gap-2">
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="font-arabic text-2xl sm:text-3xl font-bold text-white leading-none">
                         {dispLabels.arabic}
                       </span>
@@ -217,7 +217,7 @@ export default function DashboardSection() {
                 </div>
 
                 {/* Middle Islamic Quote Box */}
-                <div className="flex-1 md:px-4">
+                <div className="min-w-0 flex-1 md:px-4">
                   <div className="px-4 py-2.5 rounded-xl bg-white/3 border border-white/10 text-center">
                     <p className="waqt-quote-text text-sm sm:text-base font-bold leading-snug">
                       {(isEn ? WAQT_QUOTES_EN[w.id] : WAQT_QUOTES[w.id]) || ''}
@@ -226,10 +226,10 @@ export default function DashboardSection() {
                 </div>
 
                 {/* Phase / Status Badge */}
-                <div className="shrink-0 self-start md:self-center">
+                <div className="min-w-0 max-w-full self-start md:self-center">
                   {w.status === 'ada' ? (
                     isInUndoWindow ? (
-                      <span className="px-3 py-1 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 font-arabic text-sm">
+                      <span className="inline-flex max-w-full flex-wrap items-center rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 font-arabic text-sm font-bold text-emerald-300">
                         {isEn
                           ? `الحمد لله • Prayed (${undoSecsLeft}s)`
                           : `الحمد لله • আদায় সম্পন্ন (${toBanglaDigits(undoSecsLeft)}সে.)`}
@@ -259,7 +259,7 @@ export default function DashboardSection() {
                       </div>
                     )
                   ) : isAutoQada ? (
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-200 border border-rose-400/45 shadow-[0_0_15px_rgba(244,63,94,0.25)]">
+                    <span className="inline-flex max-w-full flex-wrap items-center rounded-full border border-rose-400/45 bg-rose-500/20 px-3 py-1 text-xs font-bold text-rose-200">
                       {isEn
                         ? '⚠️ Auto-Qada'
                         : '⚠️ স্বয়ংক্রিয় কাজা (Auto-Qada)'}
@@ -296,7 +296,7 @@ export default function DashboardSection() {
                       </div>
                     )
                   ) : phase === 'active' ? (
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 animate-pulse">
+                    <span className="inline-flex max-w-full flex-wrap items-center rounded-full border border-emerald-400/50 bg-emerald-500/25 px-3 py-1 text-xs font-bold text-emerald-200">
                       {isEn ? '● Active Waqt' : '● চলমান ওয়াক্ত'}
                     </span>
                   ) : phase === 'upcoming' ? (
@@ -389,14 +389,14 @@ export default function DashboardSection() {
                   </div>
                 </div>
               ) : w.status === 'ada' ? null : (
-                <div className="grid grid-cols-2 gap-3 mt-4">
+                <div className="mt-4 grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3">
                   <button
                     type="button"
                     disabled={isFinalized}
                     onClick={() => markWaqtStatus(w.id, 'ada')}
                     className={`${
                       isFinalized ? 'cursor-not-allowed' : 'btn-bubble'
-                    } py-2 px-4 rounded-xl border font-bold flex items-center justify-center gap-2 transition ${
+                    } min-h-11 gap-2 rounded-xl border px-3 py-2 font-bold flex flex-wrap items-center justify-center transition ${
                       isFinalized
                         ? 'bg-white/2 border-white/10 text-slate-500 opacity-35'
                         : isLockedUpcoming
@@ -421,7 +421,7 @@ export default function DashboardSection() {
                     onClick={() => markWaqtStatus(w.id, 'qada')}
                     className={`${
                       isFinalized ? 'cursor-not-allowed' : 'btn-bubble'
-                    } py-2 px-4 rounded-xl border font-bold flex items-center justify-center gap-2 transition ${
+                    } min-h-11 gap-2 rounded-xl border px-3 py-2 font-bold flex flex-wrap items-center justify-center transition ${
                       w.status === 'qada'
                         ? 'bg-purple-500 text-white border-purple-300 shadow-lg shadow-purple-500/30'
                         : isFinalized

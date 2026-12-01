@@ -48,15 +48,15 @@ export default function LearningSection() {
           </div>
 
           {/* Male / Female Selector */}
-          <div className="inline-flex p-1.5 rounded-2xl bg-black/50 border border-white/15 self-start sm:self-center shrink-0">
+          <div className="grid w-full max-w-full grid-cols-2 gap-1 rounded-2xl border border-white/15 bg-black/50 p-1.5 self-start sm:inline-grid sm:w-auto sm:self-center">
             <button
               id="salahGenderMaleBtn"
               type="button"
               onClick={() => handleGenderChange('male')}
               className={
                 !isFemale
-                  ? 'btn-bubble px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold accent-bg text-slate-950 shadow-md flex items-center gap-1.5 transition'
-                  : 'btn-bubble px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition'
+                  ? 'btn-bubble flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-extrabold accent-bg text-slate-950 shadow-md transition sm:px-4 sm:text-sm'
+                  : 'btn-bubble flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold text-slate-300 hover:text-white transition sm:px-4 sm:text-sm'
               }
             >
               <span>🧔</span>
@@ -68,8 +68,8 @@ export default function LearningSection() {
               onClick={() => handleGenderChange('female')}
               className={
                 isFemale
-                  ? 'btn-bubble px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold accent-bg text-slate-950 shadow-md flex items-center gap-1.5 transition'
-                  : 'btn-bubble px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-300 hover:text-white flex items-center gap-1.5 transition'
+                  ? 'btn-bubble flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-extrabold accent-bg text-slate-950 shadow-md transition sm:px-4 sm:text-sm'
+                  : 'btn-bubble flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold text-slate-300 hover:text-white transition sm:px-4 sm:text-sm'
               }
             >
               <span>🧕</span>

@@ -13,7 +13,7 @@ export default function ToastContainer() {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto max-w-sm px-4 py-3 rounded-2xl bg-[#0f1320]/95 backdrop-blur-xl border border-emerald-400/40 shadow-2xl text-white section-fade-in"
+          className="theme-surface pointer-events-auto max-w-sm px-4 py-3 rounded-2xl bg-[#0f1320]/95 backdrop-blur-xl border border-emerald-400/40 shadow-2xl text-white section-fade-in"
         >
           <p className="text-xs sm:text-sm font-bold text-emerald-300">
             {t.title}

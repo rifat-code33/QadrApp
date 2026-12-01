@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { SECTIONS_META } from '@/lib/constants';
 import { useQadr } from '@/lib/app-context';
 import { toBanglaDigits } from '@/lib/utils';
@@ -35,12 +36,16 @@ export function DesktopSidebar() {
     : toBanglaDigits(pendingQadaCount);
 
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-72 shrink-0 p-5 border-r border-white/10 bg-black/30 backdrop-blur-xl sticky top-0 h-screen">
+    <aside className="theme-surface hidden lg:flex lg:flex-col lg:w-72 shrink-0 p-5 border-r border-white/10 bg-black/30 backdrop-blur-xl sticky top-0 h-screen">
       {/* Brand Header */}
       <div className="flex items-center gap-3 pb-5 border-b border-white/10">
-        <div className="w-11 h-11 rounded-2xl accent-soft-bg border accent-border flex items-center justify-center text-2xl font-arabic accent-text accent-glow arabic-glow-pulse">
-          ص
-        </div>
+        <Image
+          src="/images/app-logo.jpg"
+          width={44}
+          height={44}
+          alt="Qadr (ক্বদর) App Logo"
+          className="h-11 w-11 rounded-2xl border border-white/15 object-cover"
+        />
         <div>
           <h1 className="font-arabic text-2xl font-bold tracking-wide leading-none dynamic-title-glow">
             Qadr (ক্বদর)
@@ -240,12 +245,16 @@ export function MobileHeader() {
     : toBanglaDigits(pendingQadaCount);
 
   return (
-    <header className="lg:hidden sticky top-0 z-40 bg-cosmic/85 backdrop-blur-xl border-b border-white/10">
-      <div className="flex items-center justify-between px-4 py-3 gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl accent-soft-bg border accent-border flex items-center justify-center text-xl font-arabic accent-text arabic-glow-pulse shrink-0">
-            ص
-          </div>
+    <header className="theme-surface lg:hidden sticky top-0 z-40 bg-cosmic/85 backdrop-blur-xl border-b border-white/10">
+      <div className="flex items-center justify-between gap-2 px-3 py-3 sm:px-4 max-[400px]:flex-wrap">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 max-[400px]:basis-full">
+          <Image
+            src="/images/app-logo.jpg"
+            width={36}
+            height={36}
+            alt="Qadr (ক্বদর) App Logo"
+            className="h-9 w-9 shrink-0 rounded-xl border border-white/15 object-cover"
+          />
           <div className="truncate">
             <span className="font-arabic text-xl font-bold block leading-none dynamic-title-glow">
               Qadr (ক্বদর)
@@ -266,17 +275,17 @@ export function MobileHeader() {
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2 max-[400px]:ml-auto">
           {/* Mobile Language Switcher */}
-          <div className="inline-flex p-0.5 rounded-full bg-white/6 border border-white/15">
+          <div className="inline-flex shrink-0 rounded-full border border-white/15 bg-white/6 p-0.5">
             <button
               type="button"
               id="mobLangBnBtn"
               onClick={() => setAppUiLanguage('bn')}
               className={
                 !isEn
-                  ? 'btn-bubble px-2 py-1 rounded-full text-[11px] font-extrabold accent-bg text-slate-950 transition'
-                  : 'btn-bubble px-2 py-1 rounded-full text-[11px] font-bold text-slate-300 transition'
+                  ? 'btn-bubble min-h-10 min-w-8 rounded-full px-2 py-1 text-[11px] font-extrabold accent-bg text-slate-950 transition'
+                  : 'btn-bubble min-h-10 min-w-8 rounded-full px-2 py-1 text-[11px] font-bold text-slate-300 transition'
               }
             >
               বাং
@@ -287,8 +296,8 @@ export function MobileHeader() {
               onClick={() => setAppUiLanguage('en')}
               className={
                 isEn
-                  ? 'btn-bubble px-2 py-1 rounded-full text-[11px] font-extrabold accent-bg text-slate-950 transition'
-                  : 'btn-bubble px-2 py-1 rounded-full text-[11px] font-bold text-slate-300 transition'
+                  ? 'btn-bubble min-h-10 min-w-8 rounded-full px-2 py-1 text-[11px] font-extrabold accent-bg text-slate-950 transition'
+                  : 'btn-bubble min-h-10 min-w-8 rounded-full px-2 py-1 text-[11px] font-bold text-slate-300 transition'
               }
             >
               EN
@@ -303,8 +312,8 @@ export function MobileHeader() {
             aria-label="সাউন্ড চালু বা বন্ধ করুন"
             className={
               soundEnabled
-                ? 'btn-bubble sound-active relative px-3 py-2 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.22)] flex items-center gap-1.5 transition-all duration-300'
-                : 'btn-bubble sound-muted relative px-3 py-2 rounded-full bg-rose-500/15 border border-rose-400/45 text-rose-300 flex items-center gap-1.5 transition-all duration-300'
+                ? 'btn-bubble sound-active relative flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-2 text-emerald-300 transition-all duration-200'
+                : 'btn-bubble sound-muted relative flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-rose-400/45 bg-rose-500/15 px-2.5 py-2 text-rose-300 transition-all duration-200'
             }
           >
             <span id="mobileSoundIcon" className="text-sm leading-none">
@@ -325,14 +334,14 @@ export function MobileHeader() {
             id="mobileHeaderAuthBtn"
             type="button"
             onClick={() => switchSection('auth')}
-            className="btn-bubble guest-pill-animate px-3.5 py-2 rounded-full bg-linear-to-r from-emerald-500/25 via-teal-500/20 to-amber-500/25 border border-emerald-400/65 text-xs font-extrabold text-white flex items-center gap-1.5 transition-all duration-300"
+            className="btn-bubble guest-pill-animate flex min-h-10 max-w-28 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-2 text-xs font-extrabold text-white transition-all duration-200 sm:max-w-none sm:px-3.5"
           >
             <span id="mobileHeaderAuthIcon" className="text-sm leading-none">
               {u.isGuest ? (guestName ? '👤' : '✨') : '✓'}
             </span>
             <span
               id="mobileHeaderAuthText"
-              className="nav-text-shimmer tracking-wide"
+              className="nav-text-shimmer max-w-20 truncate tracking-wide sm:max-w-none"
             >
               {u.isGuest
                 ? guestName
@@ -351,7 +360,7 @@ export function MobileHeader() {
       {/* Scrollable 12-Section Pill Bar */}
       <nav
         id="mobileNav"
-        className="flex items-center gap-2 px-4 pb-3 overflow-x-auto no-scrollbar"
+        className="flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain px-3.5 pb-3 no-scrollbar touch-pan-x sm:px-4"
       >
         {SECTIONS_META.map((sec) => {
           const isActive = appState.activeSection === sec.id;
@@ -361,7 +370,7 @@ export function MobileHeader() {
               key={sec.id}
               type="button"
               onClick={() => switchSection(sec.id)}
-              className={`nav-pill-item shrink-0 px-3.5 py-2 rounded-full border text-xs flex items-center gap-1.5 ${
+              className={`nav-pill-item min-h-11 shrink-0 whitespace-nowrap px-3.5 py-2 rounded-full border text-xs flex items-center gap-2 ${
                 isActive
                   ? 'nav-pill-active accent-bg text-slate-950 border-white/40'
                   : 'bg-white/4 border-white/10 text-slate-300'

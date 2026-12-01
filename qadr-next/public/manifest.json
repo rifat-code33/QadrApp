@@ -1,0 +1,17 @@
+{
+  "name": "Qadr (ক্বদর)",
+  "short_name": "Qadr",
+  "description": "Qadr (ক্বদর) — Salah, Qada, Quran, Tasbih and Islamic worship tracker.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090a0f",
+  "theme_color": "#090a0f",
+  "icons": [
+    {
+      "src": "/images/app-logo.jpg",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

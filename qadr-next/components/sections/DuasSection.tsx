@@ -49,7 +49,7 @@ export default function DuasSection() {
         </h2>
 
         {/* Category Filter Tabs */}
-        <div className="flex flex-wrap gap-2 mt-5">
+        <div className="mt-5 flex flex-wrap gap-2.5">
           {cats.map((c) => {
             const isSelected = activeCategory === c.id;
             return (
@@ -62,8 +62,8 @@ export default function DuasSection() {
                 }}
                 className={
                   isSelected
-                    ? 'dua-cat-btn px-4 py-2 rounded-xl text-xs font-bold accent-bg text-slate-950'
-                    : 'dua-cat-btn px-4 py-2 rounded-xl text-xs font-bold bg-white/5 text-slate-300'
+                    ? 'dua-cat-btn inline-flex min-h-11 items-center justify-center whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold accent-bg text-slate-950'
+                    : 'dua-cat-btn inline-flex min-h-11 items-center justify-center whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold bg-white/5 text-slate-300'
                 }
               >
                 {isEn ? c.en : c.bn}
@@ -109,7 +109,7 @@ export default function DuasSection() {
               <button
                 type="button"
                 onClick={() => copyDuaText(d.arabic)}
-                className="btn-bubble px-3 py-1.5 rounded-lg bg-teal-500/15 border border-teal-400/35 text-teal-200 text-xs font-semibold"
+                className="btn-bubble inline-flex min-h-11 items-center justify-center gap-2 px-3 py-1.5 rounded-lg bg-teal-500/15 border border-teal-400/35 text-teal-200 text-xs font-semibold"
               >
                 {isEn ? '📋 Copy Dua' : '📋 দোয়া কপি করুন'}
               </button>

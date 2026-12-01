@@ -15,6 +15,21 @@
   --accent: #10b981;
   --accent-glow: rgba(16, 185, 129, 0.35);
   --accent-soft: rgba(16, 185, 129, 0.12);
+  --theme-page-bg: #090a0f;
+  --theme-surface: #111827;
+  --theme-control-bg: #0f172a;
+  --theme-text-primary: #f8fafc;
+  --theme-text-secondary: #e2e8f0;
+  --theme-text-muted: #cbd5e1;
+  --theme-text-heading: #ffffff;
+  --theme-text-accent: #34d399;
+  --theme-text-positive: #34d399;
+  --theme-text-warning: #fbbf24;
+  --theme-text-danger: #fda4af;
+  --theme-text-info: #7dd3fc;
+  --theme-text-purple: #c4b5fd;
+  --theme-placeholder: #94a3b8;
+  --theme-border: rgba(255, 255, 255, 0.16);
 }
 
 * {
@@ -23,8 +38,8 @@
 }
 
 body {
-  background-color: #090a0f;
-  color: #f8fafc;
+  background-color: var(--theme-page-bg);
+  color: var(--theme-text-primary);
   font-family: var(--font-hind-siliguri), var(--font-plus-jakarta), "Hind Siliguri", "Plus Jakarta Sans", sans-serif;
   font-weight: 500;
   overflow-x: hidden;
@@ -38,7 +53,7 @@ h4 {
   font-family: var(--font-noto-serif-bn), var(--font-hind-siliguri), "Noto Serif Bengali", "Hind Siliguri", serif;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #ffffff;
+  color: var(--theme-text-heading);
 }
 
 .font-arabic {
@@ -53,33 +68,16 @@ h4 {
   font-family: var(--font-galada), var(--font-noto-serif-bn), "Galada", "Noto Serif Bengali", cursive;
 }
 
-/* App-Wide High-Contrast Bold Readability Across All Sections */
+/* App-wide section heading readability */
 .app-section h2 {
-  background: linear-gradient(
-    110deg,
-    #ffffff 18%,
-    var(--accent) 48%,
-    #fde68a 62%,
-    #ffffff 85%
-  );
-  background-size: 220% auto;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: titleShimmer 5.6s linear infinite;
+  color: var(--theme-text-heading);
   font-weight: 800;
 }
 
 .app-section h3 {
-  color: #ffffff;
+  color: var(--theme-text-heading);
   font-weight: 700;
-  transition: color 0.25s ease, text-shadow 0.25s ease;
-}
-
-.gradient-border-card:hover h3,
-.glass-card:hover h3 {
-  color: #fef3c7;
-  text-shadow: 0 0 18px var(--accent-soft);
+  transition: color 200ms ease;
 }
 
 .app-section p,
@@ -88,18 +86,52 @@ h4 {
   font-weight: 600;
 }
 
+.app-section,
+.theme-surface {
+  color: var(--theme-text-primary);
+}
+
+.theme-text-primary {
+  color: var(--theme-text-primary);
+}
+
+.theme-text-secondary {
+  color: var(--theme-text-secondary);
+}
+
+.theme-text-muted {
+  color: var(--theme-text-muted);
+}
+
+.theme-text-heading {
+  color: var(--theme-text-heading);
+}
+
+.theme-text-accent {
+  color: var(--theme-text-accent);
+}
+
+.theme-text-arabic {
+  color: var(--theme-text-primary);
+}
+
+.theme-text-placeholder::placeholder {
+  color: var(--theme-placeholder);
+  opacity: 1;
+}
+
 .app-section .text-slate-400 {
-  color: #cbd5e1 !important;
+  color: var(--theme-text-muted) !important;
   font-weight: 600;
 }
 
 .app-section .text-slate-300 {
-  color: #f1f5f9 !important;
+  color: var(--theme-text-secondary) !important;
   font-weight: 600;
 }
 
 .app-section .text-slate-200 {
-  color: #ffffff !important;
+  color: var(--theme-text-primary) !important;
   font-weight: 700;
 }
 
@@ -107,19 +139,9 @@ h4 {
   font-weight: 800;
 }
 
-/* Dynamic Animated Gradient Shimmer Text */
+/* Keep highlighted titles solid and readable. */
 .dynamic-title-glow {
-  background: linear-gradient(
-    110deg,
-    #ffffff 20%,
-    var(--accent) 48%,
-    #ffffff 78%
-  );
-  background-size: 220% auto;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: titleShimmer 4.5s linear infinite;
+  color: var(--theme-text-heading);
 }
 
 @keyframes titleShimmer {
@@ -347,15 +369,14 @@ h4 {
     0 12px 38px rgba(0, 0, 0, 0.48),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    border-color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .glass-card:hover {
-  border-color: var(--accent);
+  border-color: rgba(255, 255, 255, 0.2);
   box-shadow:
-    0 14px 42px var(--accent-soft),
+    0 14px 36px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
@@ -374,17 +395,16 @@ h4 {
     0 12px 35px rgba(0, 0, 0, 0.72),
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
   transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.3s ease,
-    box-shadow 0.3s ease,
-    background 0.3s ease;
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .gradient-border-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--accent);
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.24);
   box-shadow:
-    0 14px 36px -4px var(--accent-glow),
+    0 14px 32px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
@@ -393,45 +413,21 @@ h4 {
   outline-offset: 2px;
 }
 
-/* Animated Quote Typography inside Waqt & Qada Cards */
+/* Solid quote text inside Waqt & Qada cards */
 .waqt-quote-text {
   font-family: var(--font-noto-serif-bn), var(--font-hind-siliguri), "Noto Serif Bengali", "Hind Siliguri", serif;
   font-weight: 700;
-  background: linear-gradient(
-    110deg,
-    #f1f5f9 12%,
-    #ffffff 45%,
-    var(--accent) 56%,
-    #fde68a 68%,
-    #f1f5f9 88%
-  );
-  background-size: 220% auto;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: titleShimmer 5s linear infinite;
+  color: #f1f5f9;
 }
 
-/* Bubble Bounce Button Interaction & Premium Micro-Polish */
+/* Smooth color feedback without bounce or scale effects. */
 .btn-bubble {
   position: relative;
   font-weight: 700;
   transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.25s ease,
-    background 0.25s ease,
-    border-color 0.25s ease,
-    filter 0.22s ease,
-    color 0.22s ease;
-}
-
-.btn-bubble:hover:not(:disabled) {
-  transform: translateY(-1.5px) scale(1.025);
-  filter: brightness(1.07);
-}
-
-.btn-bubble:active:not(:disabled) {
-  transform: translateY(0) scale(0.95);
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
 }
 
 .btn-bubble:focus-visible {
@@ -592,7 +588,7 @@ h4 {
 
 /* Accent Dynamic Utilities */
 .accent-text {
-  color: var(--accent);
+  color: var(--theme-text-accent);
 }
 .accent-bg {
   background-color: var(--accent);
@@ -1271,4 +1267,1203 @@ h4 {
     transition: none !important;
     transform: none !important;
   }
+}
+
+@media (max-width: 767px) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  .app-section {
+    min-width: 0;
+  }
+
+  .app-section > .glass-card,
+  .quran-reader-scope .qr-ayah-card {
+    padding: 1rem;
+  }
+
+  .app-section h2,
+  .app-section h3 {
+    overflow-wrap: anywhere;
+  }
+
+  .app-section :is(.glass-card, .gradient-border-card),
+  .app-section :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-section :is(input:not([type="file"]), select, textarea) {
+    font-size: 16px;
+  }
+
+  button,
+  [role="button"],
+  label.btn-bubble {
+    min-height: 44px;
+    touch-action: manipulation;
+    transition: all 200ms ease;
+  }
+
+  .app-section button > span {
+    min-width: 0;
+  }
+
+  .btn-bubble:active:not(:disabled),
+  .app-section button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  #mobileNav {
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 1rem;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .nav-pill-item {
+    min-height: 44px;
+    transition:
+      transform 200ms ease,
+      background-color 200ms ease,
+      border-color 200ms ease;
+  }
+
+  .nav-pill-item::before {
+    display: none;
+  }
+
+  .nav-pill-item:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .nav-pill-item:active,
+  .nav-pill-item:hover,
+  .nav-pill-active {
+    animation: none;
+  }
+
+  .nav-pill-active {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+
+  .nav-icon-bounce,
+  .nav-pill-item:hover .nav-icon-bounce,
+  .nav-pill-active .nav-icon-bounce {
+    transform: none;
+    transition: none;
+  }
+
+  .nav-text-shimmer {
+    background: none;
+    color: inherit;
+    -webkit-text-fill-color: currentColor;
+    animation: none;
+  }
+
+  .guest-pill-animate,
+  .guest-cta-dynamic {
+    animation: none;
+    box-shadow: none;
+  }
+
+  .guest-cta-dynamic::after {
+    display: none;
+  }
+
+  .arabic-glow-pulse {
+    animation: none;
+    text-shadow: none;
+  }
+
+  .tasbih-ring {
+    animation: none;
+  }
+
+  .qr-ayah-card:hover {
+    transform: none;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  .quran-reader-scope .qr-para-card::before {
+    display: none;
+  }
+
+  .quran-reader-scope .qr-para-card:hover {
+    transform: none;
+  }
+
+  #toastContainer {
+    top: calc(env(safe-area-inset-top) + 0.75rem);
+    right: 0.75rem;
+    left: 0.75rem;
+  }
+
+  #toastContainer > div {
+    max-width: 100%;
+  }
+}
+
+/* App-wide light appearance */
+html.light {
+  color-scheme: light;
+  --theme-page-bg: #f1f5f9;
+  --theme-surface: #f8fafc;
+  --theme-control-bg: #ffffff;
+  --theme-text-primary: #0f172a;
+  --theme-text-secondary: #334155;
+  --theme-text-muted: #475569;
+  --theme-text-heading: #0f172a;
+  --theme-text-accent: #065f46;
+  --theme-text-positive: #065f46;
+  --theme-text-warning: #92400e;
+  --theme-text-danger: #9f1239;
+  --theme-text-info: #075985;
+  --theme-text-purple: #5b21b6;
+  --theme-placeholder: #475569;
+  --theme-border: #cbd5e1;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  :root {
+    --theme-text-accent: color-mix(in srgb, var(--accent) 45%, #ffffff);
+  }
+
+  html.light {
+    --theme-text-accent: color-mix(in srgb, var(--accent) 58%, #000000);
+  }
+}
+
+html.light body {
+  background-color: var(--theme-page-bg);
+  color: var(--theme-text-primary);
+}
+
+html.light .cosmic-bg {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(16, 185, 129, 0.1), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(99, 102, 241, 0.07), transparent 45%),
+    #f1f5f9;
+}
+
+html.light .stars-layer {
+  opacity: 0.08;
+}
+
+html.light .calligraphy-watermark {
+  color: rgba(15, 23, 42, 0.045);
+  text-shadow: none;
+}
+
+html.light :is(h1, h2, h3, h4),
+html.light .app-section h2,
+html.light .app-section h3 {
+  color: var(--theme-text-heading);
+}
+
+html.light .dynamic-title-glow {
+  color: var(--theme-text-heading);
+  text-shadow: none;
+}
+
+html.light .waqt-quote-text {
+  color: var(--theme-text-secondary) !important;
+  text-shadow: none;
+}
+
+html.light .nav-text-shimmer {
+  background: none;
+  color: var(--theme-text-secondary);
+  -webkit-text-fill-color: currentColor;
+  animation: none;
+}
+
+html.light :is(.app-section, .theme-surface) .accent-text {
+  color: var(--theme-text-accent) !important;
+}
+
+html.light .theme-surface {
+  background-color: var(--theme-surface) !important;
+  border-color: var(--theme-border) !important;
+  color: var(--theme-text-primary);
+}
+
+html.light :is(.app-section, .theme-surface) .glass-card,
+html.light :is(.app-section, .theme-surface) .gradient-border-card {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow:
+    0 8px 24px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: var(--theme-text-primary);
+}
+
+html.light :is(.app-section, .theme-surface) [class*="bg-black/"] {
+  background-color: #f8fafc !important;
+}
+
+html.light :is(.app-section, .theme-surface) [class*="bg-white/"] {
+  background-color: #e2e8f0 !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="bg-slate-950"],
+  [class*="bg-slate-950/"]
+) {
+  background-color: #e2e8f0 !important;
+  border-color: #64748b !important;
+  color: var(--theme-text-primary) !important;
+}
+
+html.light :is(.app-section, .theme-surface) [class*="border-white/"] {
+  border-color: #cbd5e1 !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  .text-white,
+  [class~="text-slate-50"],
+  [class~="text-slate-100"],
+  [class~="text-slate-200"]
+) {
+  color: var(--theme-text-primary) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="text-slate-300"],
+  [class~="text-slate-400"],
+  [class~="text-slate-500"],
+  [class~="text-gray-300"],
+  [class~="text-gray-400"]
+) {
+  color: var(--theme-text-secondary) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="text-emerald-100"],
+  [class~="text-emerald-200"],
+  [class~="text-emerald-300"],
+  [class~="text-emerald-400"],
+  [class~="text-teal-100"],
+  [class~="text-teal-200"],
+  [class~="text-teal-300"],
+  [class~="text-teal-400"]
+) {
+  color: var(--theme-text-positive) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="text-amber-100"],
+  [class~="text-amber-200"],
+  [class~="text-amber-300"],
+  [class~="text-amber-400"],
+  [class~="text-yellow-100"],
+  [class~="text-yellow-200"],
+  [class~="text-yellow-300"],
+  [class~="text-yellow-400"],
+  [class~="text-orange-100"],
+  [class~="text-orange-200"],
+  [class~="text-orange-300"],
+  [class~="text-orange-400"]
+) {
+  color: var(--theme-text-warning) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="text-rose-100"],
+  [class~="text-rose-200"],
+  [class~="text-rose-300"],
+  [class~="text-rose-400"],
+  [class~="text-red-100"],
+  [class~="text-red-200"],
+  [class~="text-red-300"],
+  [class~="text-red-400"]
+) {
+  color: var(--theme-text-danger) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="text-sky-100"],
+  [class~="text-sky-200"],
+  [class~="text-sky-300"],
+  [class~="text-sky-400"],
+  [class~="text-blue-100"],
+  [class~="text-blue-200"],
+  [class~="text-blue-300"],
+  [class~="text-blue-400"],
+  [class~="text-cyan-100"],
+  [class~="text-cyan-200"],
+  [class~="text-cyan-300"],
+  [class~="text-cyan-400"]
+) {
+  color: var(--theme-text-info) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="text-violet-100"],
+  [class~="text-violet-200"],
+  [class~="text-violet-300"],
+  [class~="text-violet-400"],
+  [class~="text-purple-100"],
+  [class~="text-purple-200"],
+  [class~="text-purple-300"],
+  [class~="text-purple-400"],
+  [class~="text-indigo-100"],
+  [class~="text-indigo-200"],
+  [class~="text-indigo-300"],
+  [class~="text-indigo-400"]
+) {
+  color: var(--theme-text-purple) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="text-white/"],
+  [class*="text-slate-300/"],
+  [class*="text-slate-400/"],
+  [class*="text-gray-300/"],
+  [class*="text-gray-400/"]
+) {
+  color: var(--theme-text-secondary) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="text-emerald-"],
+  [class*="text-teal-"]
+) {
+  color: var(--theme-text-positive) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="text-amber-"],
+  [class*="text-yellow-"],
+  [class*="text-orange-"]
+) {
+  color: var(--theme-text-warning) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="text-rose-"],
+  [class*="text-red-"],
+  [class*="text-pink-"]
+) {
+  color: var(--theme-text-danger) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="text-sky-"],
+  [class*="text-blue-"],
+  [class*="text-cyan-"]
+) {
+  color: var(--theme-text-info) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="text-violet-"],
+  [class*="text-purple-"],
+  [class*="text-indigo-"],
+  [class*="text-fuchsia-"]
+) {
+  color: var(--theme-text-purple) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="text-lime-"],
+  [class*="text-green-"]
+) {
+  color: var(--theme-text-positive) !important;
+}
+
+html.light :is(.app-section, .theme-surface) .accent-bg {
+  background-color: #065f46 !important;
+  background-color: color-mix(in srgb, var(--accent) 58%, #000000) !important;
+  border-color: #064e3b !important;
+  border-color: color-mix(in srgb, var(--accent) 58%, #000000) !important;
+  color: #ffffff !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="border-emerald-"],
+  [class*="border-teal-"]
+) {
+  border-color: #047857 !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="border-amber-"],
+  [class*="border-yellow-"],
+  [class*="border-orange-"]
+) {
+  border-color: #b45309 !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="border-rose-"],
+  [class*="border-red-"]
+) {
+  border-color: #be123c !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="border-blue-"],
+  [class*="border-sky-"],
+  [class*="border-cyan-"]
+) {
+  border-color: #0369a1 !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class*="border-purple-"],
+  [class*="border-violet-"],
+  [class*="border-indigo-"]
+) {
+  border-color: #6d28d9 !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(input, select, textarea) {
+  background-color: var(--theme-control-bg) !important;
+  border-color: #94a3b8 !important;
+  color: var(--theme-text-primary) !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(input, textarea)::placeholder {
+  color: var(--theme-placeholder) !important;
+  opacity: 1;
+}
+
+html.light :is(.app-section, .theme-surface) button:disabled {
+  opacity: 0.72;
+}
+
+html.light :is(.app-section, .theme-surface) [class~="bg-purple-500"],
+html.light :is(.app-section, .theme-surface) [class~="bg-purple-600"] {
+  background-color: #6d28d9 !important;
+  border-color: #5b21b6 !important;
+  color: #ffffff !important;
+}
+
+html.light :is(.app-section, .theme-surface) [class~="bg-rose-500"] {
+  background-color: #be123c !important;
+  border-color: #9f1239 !important;
+  color: #ffffff !important;
+}
+
+html.light :is(.app-section, .theme-surface) :is(
+  [class~="from-purple-500"][class~="to-indigo-500"],
+  [class~="from-purple-500"][class~="to-indigo-600"]
+) {
+  background-image: linear-gradient(90deg, #6d28d9, #3730a3) !important;
+  border-color: #4c1d95 !important;
+  color: #ffffff !important;
+}
+
+html.light :is(.app-section, .theme-surface) [class~="from-pink-500"][class~="to-rose-500"] {
+  background-image: linear-gradient(90deg, #be185d, #be123c) !important;
+  border-color: #9d174d !important;
+  color: #ffffff !important;
+}
+
+html.light .app-section .guest-cta-dynamic {
+  background: linear-gradient(135deg, #ecfdf5, #eff6ff);
+  border-color: #047857;
+  color: #064e3b !important;
+  animation: none;
+}
+
+html.light .app-section .guest-cta-dynamic::after {
+  display: none;
+}
+
+html.light .quran-reader-scope {
+  --qr-card-bg: linear-gradient(145deg, #ffffff, #f8fafc);
+  --qr-card-border: #94a3b8;
+  --qr-divider: #cbd5e1;
+  --qr-arabic-color: var(--theme-text-primary);
+  --qr-bn-pron-label: var(--theme-text-positive);
+  --qr-bn-pron-text: var(--theme-text-primary);
+  --qr-en-pron-label: var(--theme-text-warning);
+  --qr-en-pron-text: var(--theme-text-secondary);
+  --qr-meaning-label: var(--theme-text-info);
+  --qr-meaning-text: var(--theme-text-primary);
+  --qr-badge-bg: #f1f5f9;
+  --qr-badge-border: #64748b;
+  --qr-badge-text: var(--theme-text-primary);
+}
+
+html.light .quran-reader-scope.qr-theme-royal {
+  --qr-card-border: #b45309;
+  --qr-bn-pron-label: #92400e;
+  --qr-en-pron-label: #a16207;
+  --qr-meaning-label: #854d0e;
+  --qr-badge-bg: #fef3c7;
+  --qr-badge-border: #b45309;
+  --qr-badge-text: #78350f;
+}
+
+html.light .quran-reader-scope .qr-para-card:not(.qr-para-card-active) {
+  background: #ffffff;
+  border-color: #94a3b8;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+html.light .quran-reader-scope .qr-para-arabic,
+html.light .quran-reader-scope .qr-para-sublabel {
+  color: #0f172a;
+  text-shadow: none;
+}
+
+html.light .quran-reader-scope .qr-para-badge {
+  background: #ecfdf5;
+  border-color: #047857;
+  color: #065f46;
+}
+
+html.light .quran-reader-scope .qr-para-card-active {
+  background: linear-gradient(145deg, #047857, #065f46) !important;
+  border-color: #064e3b !important;
+}
+
+html.light .quran-reader-scope.qr-theme-royal .qr-para-card-active {
+  background: linear-gradient(145deg, #b45309, #92400e) !important;
+  border-color: #78350f !important;
+}
+
+html.light .quran-reader-scope .qr-para-card-active .qr-para-arabic,
+html.light .quran-reader-scope .qr-para-card-active .qr-para-sublabel {
+  color: #ffffff;
+}
+
+html.light .quran-reader-scope .qr-para-card-active .qr-para-badge {
+  background: rgba(15, 23, 42, 0.3);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+html.light .quran-reader-scope .qr-note-box {
+  background: #ecfdf5;
+  border-color: #047857;
+  color: #064e3b;
+}
+
+html.light .quran-reader-scope.qr-theme-royal .qr-note-box {
+  background: #fffbeb;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+html.light .quran-reader-scope .qr-note-input {
+  background: #ffffff;
+  border-color: #64748b;
+  color: #0f172a;
+}
+
+html.light .quran-reader-scope .qr-ayah-card button[class~="bg-emerald-500"] {
+  background-color: #047857 !important;
+  border-color: #065f46 !important;
+  color: #ffffff !important;
+}
+
+html.light ::selection {
+  background: rgba(16, 185, 129, 0.24);
+  color: #0f172a;
+}
+
+/* Quran's reader surfaces use their own ink-and-manuscript palette. */
+.quran-reader-scope {
+  --qr-surface: linear-gradient(145deg, #111e29, #0d151f);
+  --qr-surface-raised: #14232e;
+  --qr-border-strong: #426b70;
+  --qr-ink: #f8fafc;
+  --qr-ink-secondary: #d7e2e8;
+  --qr-ink-muted: #b7c8d1;
+  --qr-accent: #6ee7d1;
+  --qr-accent-fill: #087f70;
+  --qr-accent-fill-text: #ffffff;
+  --qr-warm: #fcd34d;
+  --qr-danger: #fda4af;
+  --qr-info: #7dd3fc;
+  --qr-card-bg: linear-gradient(145deg, #14232e, #0e1822);
+  --qr-card-border: #426b70;
+  --qr-divider: #38525b;
+  --qr-arabic-color: #ffffff;
+  --qr-bn-pron-label: #6ee7d1;
+  --qr-bn-pron-text: #f8fafc;
+  --qr-en-pron-label: #fcd34d;
+  --qr-en-pron-text: #fff7cc;
+  --qr-meaning-label: #7dd3fc;
+  --qr-meaning-text: #f8fafc;
+  --qr-badge-bg: rgba(45, 212, 191, 0.16);
+  --qr-badge-border: #4c9a91;
+  --qr-badge-text: #ccfbf1;
+  color: var(--qr-ink);
+}
+
+.quran-reader-scope.qr-theme-royal {
+  --qr-surface: linear-gradient(145deg, #211c13, #15120d);
+  --qr-surface-raised: #2a2114;
+  --qr-border-strong: #8d672a;
+  --qr-ink: #fffbeb;
+  --qr-ink-secondary: #f5e8c3;
+  --qr-ink-muted: #e3d2a7;
+  --qr-accent: #fcd34d;
+  --qr-accent-fill: #b45309;
+  --qr-accent-fill-text: #ffffff;
+  --qr-warm: #fcd34d;
+  --qr-danger: #fda4af;
+  --qr-info: #bae6fd;
+  --qr-card-bg: linear-gradient(145deg, #211c13, #15120d);
+  --qr-card-border: #8d672a;
+  --qr-divider: #64502d;
+  --qr-arabic-color: #fffbeb;
+  --qr-bn-pron-label: #fcd34d;
+  --qr-bn-pron-text: #fffbeb;
+  --qr-en-pron-label: #fcd34d;
+  --qr-en-pron-text: #fff3c4;
+  --qr-meaning-label: #fde68a;
+  --qr-meaning-text: #fffbeb;
+  --qr-badge-bg: rgba(245, 158, 11, 0.2);
+  --qr-badge-border: #a77a31;
+  --qr-badge-text: #fef3c7;
+}
+
+.quran-reader-scope.qr-theme-parchment {
+  --qr-surface: linear-gradient(145deg, #fbf8ef, #f1eadb);
+  --qr-surface-raised: #fffdf7;
+  --qr-border-strong: #7c8b7f;
+  --qr-ink: #17251f;
+  --qr-ink-secondary: #30423b;
+  --qr-ink-muted: #475569;
+  --qr-accent: #075e54;
+  --qr-accent-fill: #075e54;
+  --qr-accent-fill-text: #ffffff;
+  --qr-warm: #854d0e;
+  --qr-danger: #9f1239;
+  --qr-info: #075985;
+  --qr-card-bg: linear-gradient(145deg, #fffdf7, #f4eedf);
+  --qr-card-border: #87988a;
+  --qr-divider: #c3cabe;
+  --qr-arabic-color: #10251d;
+  --qr-bn-pron-label: #075e54;
+  --qr-bn-pron-text: #17251f;
+  --qr-en-pron-label: #854d0e;
+  --qr-en-pron-text: #30423b;
+  --qr-meaning-label: #075985;
+  --qr-meaning-text: #17251f;
+  --qr-badge-bg: #e7f2ee;
+  --qr-badge-border: #578075;
+  --qr-badge-text: #064e3b;
+}
+
+html.light .quran-reader-scope.qr-theme-emerald {
+  --qr-surface: linear-gradient(145deg, #f1f8f8, #e8f1f3);
+  --qr-surface-raised: #f9fcfc;
+  --qr-border-strong: #64828a;
+  --qr-ink: #10202a;
+  --qr-ink-secondary: #273f4a;
+  --qr-ink-muted: #405764;
+  --qr-accent: #075e54;
+  --qr-accent-fill: #087f70;
+  --qr-warm: #854d0e;
+  --qr-danger: #9f1239;
+  --qr-info: #075985;
+  --qr-card-bg: linear-gradient(145deg, #f8fcfc, #eaf3f4);
+  --qr-card-border: #64828a;
+  --qr-divider: #bdcdd0;
+  --qr-arabic-color: #10202a;
+  --qr-bn-pron-label: #075e54;
+  --qr-bn-pron-text: #10202a;
+  --qr-en-pron-label: #854d0e;
+  --qr-en-pron-text: #273f4a;
+  --qr-meaning-label: #075985;
+  --qr-meaning-text: #10202a;
+  --qr-badge-bg: #e1f3ef;
+  --qr-badge-border: #5b8c81;
+  --qr-badge-text: #064e3b;
+}
+
+html.light .quran-reader-scope.qr-theme-royal {
+  --qr-surface: linear-gradient(145deg, #fffaf0, #f5eddb);
+  --qr-surface-raised: #fffdf8;
+  --qr-border-strong: #9a773c;
+  --qr-ink: #241d10;
+  --qr-ink-secondary: #44351c;
+  --qr-ink-muted: #5b4b30;
+  --qr-accent: #854d0e;
+  --qr-accent-fill: #a04b08;
+  --qr-warm: #854d0e;
+  --qr-danger: #9f1239;
+  --qr-info: #075985;
+  --qr-card-bg: linear-gradient(145deg, #fffdf8, #f6efdf);
+  --qr-card-border: #9a773c;
+  --qr-divider: #d9c9a8;
+  --qr-arabic-color: #241d10;
+  --qr-bn-pron-label: #854d0e;
+  --qr-bn-pron-text: #241d10;
+  --qr-en-pron-label: #854d0e;
+  --qr-en-pron-text: #44351c;
+  --qr-meaning-label: #78350f;
+  --qr-meaning-text: #241d10;
+  --qr-badge-bg: #fef3c7;
+  --qr-badge-border: #a77a31;
+  --qr-badge-text: #78350f;
+}
+
+.quran-reader-scope .qr-section-panel,
+.quran-reader-scope .qr-reader-panel {
+  position: relative;
+  border: 1px solid var(--qr-border-strong) !important;
+  background: var(--qr-surface) !important;
+  color: var(--qr-ink) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.quran-reader-scope .qr-section-panel {
+  background-image:
+    radial-gradient(ellipse at 92% 4%, color-mix(in srgb, var(--qr-accent) 15%, transparent), transparent 36%),
+    var(--qr-surface) !important;
+}
+
+.quran-reader-scope .qr-section-heading-row {
+  border-color: var(--qr-divider) !important;
+}
+
+.quran-reader-scope :is(.qr-section-title, .qr-reader-arabic-title) {
+  color: var(--qr-ink) !important;
+  text-wrap: balance;
+}
+
+.quran-reader-scope :is(.qr-section-subtitle, .qr-status-description) {
+  color: var(--qr-ink-secondary) !important;
+}
+
+.quran-reader-scope :is(.qr-section-kicker, .qr-control-label, .qr-theme-label) {
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-last-read {
+  border-color: var(--qr-border-strong) !important;
+  background: color-mix(in srgb, var(--qr-accent) 13%, var(--qr-surface-raised)) !important;
+  color: var(--qr-ink-secondary) !important;
+}
+
+.quran-reader-scope .qr-last-read-label {
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-reading-toolbar,
+.quran-reader-scope .qr-mobile-theme-panel,
+.quran-reader-scope .qr-theme-switcher[role="group"] {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface-raised) !important;
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-theme-switcher:not([class~="backdrop-blur"]) {
+  background: transparent;
+}
+
+.quran-reader-scope .qr-theme-option {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface) !important;
+  color: var(--qr-ink-secondary) !important;
+}
+
+.quran-reader-scope .qr-theme-option[aria-pressed="true"][data-theme="emerald"] {
+  border-color: var(--qr-accent-fill) !important;
+  background: var(--qr-accent-fill) !important;
+  color: var(--qr-accent-fill-text) !important;
+}
+
+.quran-reader-scope .qr-theme-option[aria-pressed="true"][data-theme="royal"] {
+  border-color: #b45309 !important;
+  background: #b45309 !important;
+  color: #ffffff !important;
+}
+
+.quran-reader-scope .qr-theme-option[aria-pressed="true"][data-theme="parchment"] {
+  border-color: #647568 !important;
+  background: #f8f5ec !important;
+  color: #064e3b !important;
+}
+
+.quran-reader-scope :is(.qr-font-step-button, .qr-display-toggle, .qr-filter-inactive) {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface) !important;
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-display-toggle[aria-pressed="true"],
+.quran-reader-scope .qr-filter-active,
+.quran-reader-scope .qr-action-primary,
+.quran-reader-scope .qr-note-save {
+  border-color: var(--qr-accent-fill) !important;
+  background: var(--qr-accent-fill) !important;
+  color: var(--qr-accent-fill-text) !important;
+}
+
+.quran-reader-scope :is(.qr-font-scale-label, .qr-surah-meta, .qr-saved-empty) {
+  color: var(--qr-ink-secondary) !important;
+}
+
+.quran-reader-scope .qr-resume-button {
+  border-color: var(--qr-warm) !important;
+  background: color-mix(in srgb, var(--qr-warm) 16%, var(--qr-surface-raised)) !important;
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope .qr-reader-count,
+.quran-reader-scope .qr-surah-divider {
+  border: 1px solid var(--qr-badge-border);
+  background: var(--qr-badge-bg) !important;
+  color: var(--qr-badge-text) !important;
+}
+
+.quran-reader-scope :is(.qr-reader-local-title, .qr-status-title, .qr-surah-divider-label) {
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-divider-arabic {
+  color: var(--qr-arabic-color) !important;
+}
+
+.quran-reader-scope .qr-surah-card {
+  border: 1px solid var(--qr-card-border) !important;
+  background: var(--qr-card-bg) !important;
+  color: var(--qr-ink) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+
+.quran-reader-scope .qr-surah-card:hover,
+.quran-reader-scope .qr-surah-card:focus-visible {
+  border-color: var(--qr-accent) !important;
+  outline: 2px solid color-mix(in srgb, var(--qr-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.quran-reader-scope :is(.qr-surah-title, .qr-surah-arabic) {
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-surah-number {
+  border-color: var(--qr-badge-border) !important;
+  background: var(--qr-badge-bg) !important;
+  color: var(--qr-badge-text) !important;
+}
+
+.quran-reader-scope .qr-surah-type {
+  border: 1px solid var(--qr-border-strong);
+  background: var(--qr-surface-raised) !important;
+  color: var(--qr-ink-secondary) !important;
+}
+
+.quran-reader-scope .qr-saved-drawer {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface-raised) !important;
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-saved-toggle {
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-saved-title,
+.quran-reader-scope .qr-saved-item-title,
+.quran-reader-scope .qr-saved-item-text {
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope :is(.qr-saved-count, .qr-saved-group-title, .qr-saved-action, .qr-saved-item-meta) {
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-saved-notes-title,
+.quran-reader-scope .qr-saved-note-title {
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope .qr-saved-item {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface) !important;
+}
+
+.quran-reader-scope .qr-ayah-card {
+  color: var(--qr-ink);
+}
+
+.quran-reader-scope :is(.qr-bookmark-action, .qr-note-action) {
+  min-height: 2.75rem;
+}
+
+.quran-reader-scope .qr-bookmark-action[aria-pressed="true"] {
+  border-color: var(--qr-accent-fill) !important;
+  background: var(--qr-accent-fill) !important;
+  color: var(--qr-accent-fill-text) !important;
+}
+
+.quran-reader-scope .qr-bookmark-action[aria-pressed="false"] {
+  border-color: var(--qr-accent) !important;
+  background: color-mix(in srgb, var(--qr-accent) 14%, var(--qr-surface)) !important;
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-note-action {
+  border-color: var(--qr-warm) !important;
+  background: color-mix(in srgb, var(--qr-warm) 16%, var(--qr-surface)) !important;
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope .qr-ayah-number {
+  border: 1px solid var(--qr-badge-border);
+  background: var(--qr-badge-bg);
+  color: var(--qr-badge-text);
+}
+
+.quran-reader-scope .qr-note-edit-panel {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface-raised) !important;
+}
+
+.quran-reader-scope .qr-note-edit-label {
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-note-cancel {
+  border: 1px solid var(--qr-border-strong);
+  background: var(--qr-surface) !important;
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-note-save {
+  background-image: none !important;
+}
+
+.quran-reader-scope .qr-note-input {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface) !important;
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-note-input::placeholder,
+.quran-reader-scope .qr-search-input::placeholder {
+  color: var(--qr-ink-muted) !important;
+  opacity: 1;
+}
+
+.quran-reader-scope .qr-search-input {
+  border-color: var(--qr-border-strong) !important;
+  background: var(--qr-surface-raised) !important;
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope.qr-theme-parchment :is(.qr-section-panel, .qr-reader-panel) .text-white,
+.quran-reader-scope.qr-theme-parchment .qr-section-panel :is(.text-slate-300, .text-slate-400),
+.quran-reader-scope.qr-theme-parchment .qr-reader-panel :is(.text-slate-300, .text-slate-400) {
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope.qr-theme-parchment .qr-ayah-card :is(
+  [class*="text-emerald-"],
+  [class*="text-teal-"]
+) {
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope.qr-theme-parchment .qr-ayah-card :is(
+  [class*="text-amber-"],
+  [class*="text-yellow-"],
+  [class*="text-orange-"]
+) {
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope.qr-theme-parchment .qr-para-card-lastread:not(.qr-para-card-active) [class*="text-amber-"] {
+  color: #854d0e !important;
+}
+
+.quran-reader-scope :is(button, input, textarea):focus-visible {
+  outline: 2px solid var(--qr-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .quran-reader-scope .qr-surah-card {
+    align-items: flex-start;
+  }
+
+  .quran-reader-scope .qr-surah-arabic {
+    max-width: 30%;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep Quran controls and reader text legible independently of app themes. */
+.quran-reader-scope {
+  --qr-danger: #fda4af;
+  --qr-danger-bg: rgba(159, 18, 57, 0.2);
+  --qr-danger-border: #fb7185;
+  --qr-status-bg: rgba(255, 255, 255, 0.08);
+  --qr-active-ink: #ffffff;
+}
+
+.quran-reader-scope.qr-theme-parchment {
+  --qr-danger: #9f1239;
+  --qr-danger-bg: #fff1f2;
+  --qr-danger-border: #be123c;
+  --qr-status-bg: rgba(255, 255, 255, 0.72);
+}
+
+html.light .quran-reader-scope.qr-theme-emerald {
+  --qr-danger: #9f1239;
+  --qr-danger-bg: #fff1f2;
+  --qr-danger-border: #be123c;
+  --qr-status-bg: #f8fcfc;
+}
+
+html.light .quran-reader-scope.qr-theme-royal {
+  --qr-danger: #9f1239;
+  --qr-danger-bg: #fff1f2;
+  --qr-danger-border: #be123c;
+  --qr-status-bg: #fffdf8;
+}
+
+.quran-reader-scope .qr-para-card:not(.qr-para-card-active) {
+  border-color: var(--qr-card-border) !important;
+  background: var(--qr-card-bg) !important;
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-para-card-active {
+  border-color: var(--qr-accent) !important;
+  background: var(--qr-accent-fill) !important;
+  color: var(--qr-accent-fill-text) !important;
+}
+
+.quran-reader-scope .qr-para-card-active :is(
+  .qr-para-badge,
+  .qr-para-arabic,
+  .qr-para-sublabel
+) {
+  color: var(--qr-accent-fill-text) !important;
+}
+
+.quran-reader-scope .qr-para-card-active .qr-para-badge {
+  border-color: currentColor !important;
+  background: rgba(0, 0, 0, 0.18) !important;
+}
+
+.quran-reader-scope .qr-para-status-badge {
+  border: 1px solid var(--qr-warm) !important;
+  background: color-mix(in srgb, var(--qr-warm) 16%, var(--qr-surface-raised)) !important;
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope .qr-para-status-cached {
+  border-color: var(--qr-accent) !important;
+  background: color-mix(in srgb, var(--qr-accent) 15%, var(--qr-surface-raised)) !important;
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-para-card-active .qr-para-status-badge {
+  border-color: var(--qr-active-ink) !important;
+  background: var(--qr-surface-raised) !important;
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope .qr-para-card-active .qr-para-status-cached {
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-surah-type-short,
+.quran-reader-scope .qr-surah-type-long {
+  border: 1px solid var(--qr-border-strong) !important;
+}
+
+.quran-reader-scope .qr-surah-type-short {
+  background: color-mix(in srgb, var(--qr-accent) 15%, var(--qr-surface-raised)) !important;
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-surah-type-long {
+  background: color-mix(in srgb, var(--qr-warm) 15%, var(--qr-surface-raised)) !important;
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope .qr-ayah-card {
+  overflow-wrap: anywhere;
+}
+
+.quran-reader-scope .qr-ayah-card .qr-arabic-text {
+  color: var(--qr-arabic-color) !important;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.quran-reader-scope .qr-ayah-card :is(.qr-bn-pron, .qr-en-pron, .qr-meaning) {
+  color: var(--qr-ink) !important;
+}
+
+.quran-reader-scope .qr-ayah-card .qr-bn-pron-label {
+  color: var(--qr-bn-pron-label) !important;
+}
+
+.quran-reader-scope .qr-ayah-card .qr-en-pron-label {
+  color: var(--qr-en-pron-label) !important;
+}
+
+.quran-reader-scope .qr-ayah-card .qr-meaning-label {
+  color: var(--qr-meaning-label) !important;
+}
+
+.quran-reader-scope .qr-ayah-status-badge {
+  border: 1px solid var(--qr-border-strong) !important;
+}
+
+.quran-reader-scope .qr-ayah-bookmark-badge {
+  background: color-mix(in srgb, var(--qr-accent) 16%, var(--qr-surface-raised)) !important;
+  color: var(--qr-accent) !important;
+}
+
+.quran-reader-scope .qr-ayah-note-badge {
+  background: color-mix(in srgb, var(--qr-warm) 16%, var(--qr-surface-raised)) !important;
+  color: var(--qr-warm) !important;
+}
+
+.quran-reader-scope .qr-danger-action {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--qr-danger-border) !important;
+  background: var(--qr-danger-bg) !important;
+  color: var(--qr-danger) !important;
+}
+
+.quran-reader-scope .qr-note-box,
+.quran-reader-scope .qr-note-edit-panel,
+.quran-reader-scope .qr-saved-item,
+.quran-reader-scope .qr-surah-card,
+.quran-reader-scope .qr-para-card,
+.quran-reader-scope .qr-ayah-card {
+  min-width: 0;
+}
+
+.quran-reader-scope .qr-note-box span {
+  opacity: 1;
+}
+
+.quran-reader-scope :is(button, input, textarea) {
+  font-weight: 700;
+}
+
+.quran-reader-scope :is(
+  .qr-section-subtitle,
+  .qr-status-description,
+  .qr-surah-meta,
+  .qr-saved-empty,
+  .qr-font-scale-label
+) {
+  color: var(--qr-ink-secondary) !important;
+}
+
+.quran-reader-scope .qr-status-error {
+  color: var(--qr-danger) !important;
 }

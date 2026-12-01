@@ -17,9 +17,9 @@ function CorrectionModalInner({
   return (
     <div
       id="smartCorrectionModal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain p-4 bg-black/75 backdrop-blur-md"
     >
-      <div className="glass-card max-w-md w-full p-6 border border-white/20 shadow-2xl space-y-4 section-fade-in">
+      <div className="theme-surface glass-card max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-md overflow-y-auto overscroll-contain p-5 sm:p-6 border border-white/20 shadow-2xl space-y-4 section-fade-in">
         <div className="flex items-start justify-between gap-3">
           <div>
             <span
@@ -38,7 +38,7 @@ function CorrectionModalInner({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center text-sm"
+            className="min-h-11 min-w-11 shrink-0 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center text-sm"
           >
             ✕
           </button>

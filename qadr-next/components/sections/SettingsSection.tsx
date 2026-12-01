@@ -7,9 +7,11 @@ import OfflinePackageCard from './OfflinePackageCard';
 export default function SettingsSection() {
   const {
     isEn,
+    appTheme,
     waqtLocationSettings,
     isDetectingLocation,
     quranReaderPrefs,
+    setAppTheme,
     setAppUiLanguage,
     setQuranTheme,
     useGpsForPrayerTimes,
@@ -61,8 +63,8 @@ export default function SettingsSection() {
               className="text-sm text-slate-400 mt-1"
             >
               {isEn
-                ? 'Manage location prayer times, madhab preference, language, reading theme & lifetime JSON backup'
-                : 'লোকেশন অনুযায়ী অটো-ওয়াক্ত, মাজহাব, ভাষা, থিম এবং লাইফটাইম ডেটা ব্যাকআপ পরিচালনা করুন'}
+                ? 'Manage app appearance, location prayer times, language, reading theme & lifetime JSON backup'
+                : 'অ্যাপের রং, লোকেশন অনুযায়ী ওয়াক্ত, ভাষা, কুরআন থিম এবং ডেটা ব্যাকআপ পরিচালনা করুন'}
             </p>
           </div>
           <span
@@ -76,7 +78,7 @@ export default function SettingsSection() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
           {/* 1. Location & Waqt Source */}
           <div className="gradient-border-card p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 id="settingsLocBadge"
                 className="text-xs font-bold px-2.5 py-1 rounded-full accent-soft-bg accent-text"
@@ -172,7 +174,7 @@ export default function SettingsSection() {
 
           {/* 2. Asr / Calculation Preference */}
           <div className="gradient-border-card p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 id="settingsMadhabBadge"
                 className="text-xs font-bold px-2.5 py-1 rounded-full accent-soft-bg accent-text"
@@ -265,28 +267,69 @@ export default function SettingsSection() {
               className="text-xs font-bold px-2.5 py-1 rounded-full accent-soft-bg accent-text inline-block"
             >
               {isEn
-                ? '🎨 3. Language & Reading Theme'
-                : '🎨 ৩. ভাষা ও কুরআন রিডিং থিম'}
+                ? '🎨 3. App Appearance & Reading Theme'
+                : '🎨 ৩. অ্যাপের রূপ, ভাষা ও কুরআন থিম'}
             </span>
             <h3
               id="settingsAppearanceTitle"
               className="text-lg font-bold text-white"
             >
               {isEn
-                ? 'UI Language & Quran Reading Theme'
-                : 'UI ভাষা ও রিডিং থিম নির্বাচন'}
+                ? 'App Appearance, Language & Quran Theme'
+                : 'অ্যাপের রূপ, ভাষা ও কুরআন থিম নির্বাচন'}
             </h3>
             <p
               id="settingsAppearanceDesc"
               className="text-xs sm:text-sm text-slate-300 leading-relaxed"
             >
               {isEn
-                ? 'Quickly switch between Bengali/English UI and your preferred Quran reading theme.'
-                : 'অ্যাপের ভাষা (বাংলা / English) এবং কুরআন পাঠের চোখের আরামদায়ক থিম দ্রুত পরিবর্তন করুন।'}
+                ? 'Choose a comfortable app appearance, UI language, and Quran reading theme.'
+                : 'অ্যাপের আলো/কসমিক রূপ, ভাষা এবং কুরআন পাঠের থিম নির্বাচন করুন।'}
             </p>
 
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-black/40 border border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-black/40 border border-white/10">
+                <span
+                  id="settingsAppThemeLabel"
+                  className="text-xs sm:text-sm font-bold text-slate-200"
+                >
+                  {isEn ? '☀️ App Appearance:' : '☀️ অ্যাপের রূপ:'}
+                </span>
+                <div
+                  role="group"
+                  aria-label={isEn ? 'App appearance' : 'অ্যাপের রূপ'}
+                  className="inline-flex gap-1 rounded-xl bg-black/60 border border-white/15 p-1"
+                >
+                  <button
+                    type="button"
+                    id="settingsAppThemeLightBtn"
+                    aria-pressed={appTheme === 'light'}
+                    onClick={() => setAppTheme('light')}
+                    className={`btn-bubble min-h-10 rounded-lg border px-3 py-1 text-xs font-extrabold transition-colors duration-200 ${
+                      appTheme === 'light'
+                        ? 'border-slate-400 bg-slate-200 text-slate-950'
+                        : 'border-transparent text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {isEn ? 'Light' : 'হালকা'}
+                  </button>
+                  <button
+                    type="button"
+                    id="settingsAppThemeDarkBtn"
+                    aria-pressed={appTheme === 'dark'}
+                    onClick={() => setAppTheme('dark')}
+                    className={`btn-bubble min-h-10 rounded-lg border px-3 py-1 text-xs font-extrabold transition-colors duration-200 ${
+                      appTheme === 'dark'
+                        ? 'border-emerald-300 bg-emerald-500 text-slate-950'
+                        : 'border-transparent text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {isEn ? 'Cosmic' : 'কসমিক'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-black/40 border border-white/10">
                 <span
                   id="settingsUiLangLabel"
                   className="text-xs sm:text-sm font-bold text-slate-200"
@@ -328,7 +371,7 @@ export default function SettingsSection() {
                 >
                   {isEn ? '📖 Quran Reading Theme:' : '📖 কুরআন রিডিং থিম:'}
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <button
                     type="button"
                     id="settingsThemeEmeraldBtn"
@@ -372,7 +415,7 @@ export default function SettingsSection() {
 
           {/* 4. Data Backup & Restore (JSON) */}
           <div className="gradient-border-card p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 id="settingsBackupBadge"
                 className="text-xs font-bold px-2.5 py-1 rounded-full accent-soft-bg accent-text"
@@ -461,7 +504,7 @@ export default function SettingsSection() {
           <button
             type="button"
             onClick={refreshOfflineAppCacheSafely}
-            className="btn-bubble shrink-0 px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2"
+            className="btn-bubble w-full sm:w-auto sm:shrink-0 min-h-11 px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2"
           >
             <span>🔄</span>
             <span id="settingsCacheRefreshBtnText">

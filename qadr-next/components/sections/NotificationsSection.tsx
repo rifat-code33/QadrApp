@@ -42,7 +42,7 @@ export default function NotificationsSection() {
           <button
             type="button"
             onClick={testSynthesizedSound}
-            className="btn-bubble px-5 py-3 rounded-xl bg-linear-to-r from-pink-500 to-rose-500 text-white font-bold text-sm shadow-lg shadow-pink-500/25 flex items-center gap-2"
+            className="btn-bubble min-h-11 max-w-full flex-wrap rounded-xl bg-linear-to-r from-pink-500 to-rose-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/25 flex items-center gap-2"
           >
             {isEn ? '🔔 Preview Sound' : '🔔 সাউন্ড প্রিভিউ শুনুন'}
           </button>
@@ -119,9 +119,9 @@ export default function NotificationsSection() {
             return (
               <div
                 key={w.id}
-                className="flex items-center justify-between p-4 rounded-2xl bg-white/3 border border-white/10"
+                className="flex min-w-0 flex-col items-start justify-between gap-3 rounded-2xl border border-white/10 bg-white/3 p-4 sm:flex-row sm:items-center"
               >
-                <div>
+                <div className="min-w-0">
                   <span className="font-arabic text-xl text-white mr-2">
                     {dispLabels.arabic}
                   </span>
@@ -137,7 +137,7 @@ export default function NotificationsSection() {
                 <button
                   type="button"
                   onClick={() => toggleWaqtNotif(w.id)}
-                  className={`btn-bubble px-4 py-2 rounded-xl text-xs font-bold border transition ${
+                  className={`btn-bubble min-h-11 shrink-0 rounded-xl border px-4 py-2 text-xs font-bold transition ${
                     isOn
                       ? 'bg-pink-500/20 border-pink-400/50 text-pink-200'
                       : 'bg-white/5 border-white/10 text-slate-400'

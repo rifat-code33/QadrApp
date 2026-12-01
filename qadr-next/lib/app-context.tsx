@@ -14,6 +14,7 @@ import {
 } from './backup-service';
 import {
   APP_UI_LANG_KEY,
+  APP_THEME_STORAGE_KEY,
   DEFAULT_QURAN_READER_PREFS,
   DEFAULT_WAQTS,
   DEFAULT_WAQT_LOCATION_SETTINGS,
@@ -86,6 +87,7 @@ import {
 
 interface QadrContextValue {
   mounted: boolean;
+  appTheme: 'light' | 'dark';
   now: Date;
   nowMs: number;
   appState: AppState;
@@ -115,6 +117,7 @@ interface QadrContextValue {
   quranSavedDrawerOpen: boolean;
 
   switchSection: (sectionId: SectionId) => void;
+  setAppTheme: (theme: 'light' | 'dark') => void;
   setAppUiLanguage: (lang: UiLanguage) => void;
   showToast: (title: string, subtitle?: string) => void;
   openCorrectionModal: (cfg: CorrectionModalConfig) => void;
@@ -201,8 +204,17 @@ function applySectionCssVars(sectionId: SectionId): void {
   document.documentElement.style.setProperty('--accent-soft', meta.soft);
 }
 
+function applyAppTheme(theme: 'light' | 'dark'): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('light', theme === 'light');
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  document.documentElement.dataset.appTheme =
+    theme === 'light' ? 'light' : 'cosmic';
+}
+
 export function QadrProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
+  const [appTheme, setAppThemeState] = useState<'light' | 'dark'>('dark');
   const [now, setNow] = useState<Date>(FIXED_SSR_DATE);
   const [nowMs, setNowMs] = useState<number>(FIXED_SSR_DATE.getTime());
 
@@ -479,6 +491,12 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       langRef.current = initialLang;
       document.documentElement.lang = initialLang;
 
+      const savedTheme = safeLocalStorageGet(APP_THEME_STORAGE_KEY);
+      const initialTheme: 'light' | 'dark' =
+        savedTheme === 'light' ? 'light' : 'dark';
+      setAppThemeState(initialTheme);
+      applyAppTheme(initialTheme);
+
       // 2. Load AppState
       let loaded = createInitialAppState();
       try {
@@ -639,6 +657,13 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     },
     [persistAppState]
   );
+
+  const setAppTheme = useCallback((theme: 'light' | 'dark') => {
+    setAppThemeState(theme);
+    safeLocalStorageSet(APP_THEME_STORAGE_KEY, theme);
+    applyAppTheme(theme);
+    SoundEngine.playTap();
+  }, []);
 
   const setAppUiLanguage = useCallback(
     (lang: UiLanguage) => {
@@ -1873,6 +1898,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
   const value: QadrContextValue = {
     mounted,
+    appTheme,
     now,
     nowMs,
     appState,
@@ -1902,6 +1928,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     quranSavedDrawerOpen,
 
     switchSection,
+    setAppTheme,
     setAppUiLanguage,
     showToast,
     openCorrectionModal,

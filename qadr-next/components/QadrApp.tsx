@@ -50,12 +50,12 @@ function QadrShell() {
       <CorrectionModal />
 
       {/* Main App Shell */}
-      <div className="relative z-10 flex flex-col lg:flex-row min-h-screen max-w-360 mx-auto">
+      <div className="relative z-10 flex min-h-screen w-full min-w-0 flex-col overflow-x-clip lg:flex-row max-w-360 mx-auto">
         <DesktopSidebar />
         <MobileHeader />
 
         {/* Main Content Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-5xl w-full mx-auto">
+        <main className="theme-text-primary w-full min-w-0 flex-1 p-4 pb-24 sm:p-6 lg:p-8 lg:pb-10 max-w-5xl mx-auto">
           {appState.activeSection === 'auth' && <AuthSection />}
           {appState.activeSection === 'dashboard' && <DashboardSection />}
           {appState.activeSection === 'qada' && <QadaSection />}

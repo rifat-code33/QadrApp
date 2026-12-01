@@ -10,11 +10,93 @@ import {
   transliterateEnToBangla,
 } from '@/lib/utils';
 
+const QURAN_THEME_OPTIONS = [
+  {
+    id: 'emerald',
+    name: 'Emerald Night',
+    label: 'Emerald',
+    dot: 'bg-emerald-400',
+    active: 'bg-emerald-500 text-slate-950 border-emerald-300',
+  },
+  {
+    id: 'royal',
+    name: 'Royal Gold',
+    label: 'Royal',
+    dot: 'bg-amber-400',
+    active: 'bg-amber-400 text-slate-950 border-amber-200',
+  },
+  {
+    id: 'parchment',
+    name: 'Parchment Light',
+    label: 'Light',
+    dot: 'bg-[#f8f5ec]',
+    active: 'bg-[#f8f5ec] text-emerald-950 border-emerald-600',
+  },
+] as const;
+
+export function QuranThemeSwitcher({
+  layout = 'row',
+}: {
+  layout?: 'row' | 'stacked';
+}) {
+  const { isEn, quranReaderPrefs, setQuranTheme } = useQadr();
+  const isStacked = layout === 'stacked';
+
+  return (
+    <div
+      role="group"
+      aria-label={isEn ? 'Quran reading theme' : 'কুরআন পাঠের থিম'}
+      className={
+        isStacked
+          ? 'qr-theme-switcher flex min-w-0 flex-col gap-2 rounded-2xl border border-white/10 bg-black/75 p-3 shadow-xl backdrop-blur'
+          : 'qr-theme-switcher flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'
+      }
+    >
+      <span className="qr-theme-label shrink-0 text-xs font-bold text-slate-300">
+        {isEn ? '🎨 Theme' : '🎨 থিম'}
+      </span>
+      <div
+        className={`grid min-w-0 flex-1 grid-cols-3 gap-2 ${
+          isStacked ? 'md:grid-cols-1' : ''
+        }`}
+      >
+        {QURAN_THEME_OPTIONS.map((theme) => {
+          const isActive = quranReaderPrefs.theme === theme.id;
+
+          return (
+            <button
+              key={theme.id}
+              type="button"
+              onClick={() => setQuranTheme(theme.id)}
+              aria-pressed={isActive}
+              data-theme={theme.id}
+              aria-label={`${isEn ? 'Switch to' : 'থিম নির্বাচন করুন'} ${theme.name}`}
+              title={theme.name}
+              className={`qr-theme-option btn-bubble flex min-h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-2 text-xs font-extrabold transition-colors duration-200 ${
+                isActive
+                  ? theme.active
+                  : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${theme.dot}`}
+              />
+              <span className={isStacked ? '' : 'truncate'}>
+                {isStacked ? theme.name : theme.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function QuranReadingToolbar() {
   const {
     isEn,
     quranReaderPrefs,
-    setQuranTheme,
     adjustQuranFontScale,
     toggleQuranFieldVisibility,
   } = useQadr();
@@ -22,68 +104,32 @@ export function QuranReadingToolbar() {
   const scalePct = Math.round((quranReaderPrefs.fontScale || 1) * 100);
 
   return (
-    <div className="p-3.5 rounded-2xl bg-black/40 border border-white/10 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-bold text-slate-300 mr-1">
-          {isEn ? '🎨 Theme:' : '🎨 থিম:'}
-        </span>
-        <button
-          type="button"
-          onClick={() => setQuranTheme('emerald')}
-          className={`btn-bubble px-2.5 py-1.5 rounded-xl text-xs font-extrabold border ${
-            quranReaderPrefs.theme === 'emerald'
-              ? 'bg-emerald-500 text-slate-950 border-emerald-300'
-              : 'bg-white/5 border-white/10 text-slate-300'
-          }`}
-        >
-          Emerald Night
-        </button>
-        <button
-          type="button"
-          onClick={() => setQuranTheme('royal')}
-          className={`btn-bubble px-2.5 py-1.5 rounded-xl text-xs font-extrabold border ${
-            quranReaderPrefs.theme === 'royal'
-              ? 'bg-amber-400 text-slate-950 border-amber-200'
-              : 'bg-white/5 border-white/10 text-slate-300'
-          }`}
-        >
-          Royal Gold
-        </button>
-        <button
-          type="button"
-          onClick={() => setQuranTheme('parchment')}
-          className={`btn-bubble px-2.5 py-1.5 rounded-xl text-xs font-extrabold border ${
-            quranReaderPrefs.theme === 'parchment'
-              ? 'bg-[#f8f5ec] text-emerald-950 border-emerald-600'
-              : 'bg-white/5 border-white/10 text-slate-300'
-          }`}
-        >
-          Parchment Light
-        </button>
-      </div>
+    <div className="qr-reading-toolbar flex flex-col gap-3 rounded-2xl border border-white/10 bg-black/40 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <QuranThemeSwitcher />
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => adjustQuranFontScale(-0.08)}
-          className="btn-bubble px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-extrabold text-white"
+          className="qr-font-step-button btn-bubble min-h-11 min-w-11 rounded-xl bg-white/10 border border-white/15 text-xs font-extrabold text-white"
         >
           A-
         </button>
-        <span className="text-xs font-bold text-slate-300 px-1">
+        <span className="qr-font-scale-label text-xs font-bold text-slate-300 px-1">
           {isEn ? `${scalePct}%` : `${toBanglaDigits(scalePct)}%`}
         </span>
         <button
           type="button"
           onClick={() => adjustQuranFontScale(0.08)}
-          className="btn-bubble px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-extrabold text-white"
+          className="qr-font-step-button btn-bubble min-h-11 min-w-11 rounded-xl bg-white/10 border border-white/15 text-xs font-extrabold text-white"
         >
           A+
         </button>
         <button
           type="button"
           onClick={() => toggleQuranFieldVisibility('showBnPron')}
-          className={`btn-bubble px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+          aria-pressed={quranReaderPrefs.showBnPron}
+          className={`qr-display-toggle btn-bubble min-h-11 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-bold ${
             quranReaderPrefs.showBnPron
               ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-300'
               : 'bg-white/5 border-white/10 text-slate-400'
@@ -94,7 +140,8 @@ export function QuranReadingToolbar() {
         <button
           type="button"
           onClick={() => toggleQuranFieldVisibility('showEnPron')}
-          className={`btn-bubble px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+          aria-pressed={quranReaderPrefs.showEnPron}
+          className={`qr-display-toggle btn-bubble min-h-11 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-bold ${
             quranReaderPrefs.showEnPron
               ? 'bg-amber-500/20 border-amber-400/45 text-amber-200'
               : 'bg-white/5 border-white/10 text-slate-400'
@@ -105,7 +152,8 @@ export function QuranReadingToolbar() {
         <button
           type="button"
           onClick={() => toggleQuranFieldVisibility('showMeaning')}
-          className={`btn-bubble px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+          aria-pressed={quranReaderPrefs.showMeaning}
+          className={`qr-display-toggle btn-bubble min-h-11 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-bold ${
             quranReaderPrefs.showMeaning
               ? 'bg-sky-500/20 border-sky-400/45 text-sky-200'
               : 'bg-white/5 border-white/10 text-slate-400'
@@ -136,29 +184,29 @@ export function QuranSavedDrawer() {
   const totalSaved = quranBookmarks.length + notesList.length;
 
   return (
-    <div className="rounded-2xl bg-black/45 border border-emerald-400/35 overflow-hidden">
+    <div className="qr-saved-drawer rounded-2xl bg-black/45 border border-emerald-400/35 overflow-hidden">
       <button
         type="button"
         onClick={() => {
           setQuranSavedDrawerOpen(!quranSavedDrawerOpen);
           SoundEngine.playTap();
         }}
-        className="w-full px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/3 transition"
+        className="qr-saved-toggle w-full px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-white/3 transition"
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <span className="text-base">🔖</span>
-          <span className="text-xs sm:text-sm font-extrabold text-white">
+          <span className="qr-saved-title text-xs sm:text-sm font-extrabold text-white">
             {isEn
               ? 'Saved Bookmarks & Notes'
               : 'সংরক্ষিত বুকমার্ক ও নোট'}
           </span>
-          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 border border-emerald-400/40 text-emerald-300">
+          <span className="qr-saved-count px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 border border-emerald-400/40 text-emerald-300">
             {isEn
               ? `Bookmarks: ${quranBookmarks.length} • Notes: ${notesList.length}`
               : `বুকমার্ক: ${toBanglaDigits(quranBookmarks.length)} • নোট: ${toBanglaDigits(notesList.length)}`}
           </span>
         </div>
-        <span className="text-xs font-bold text-amber-300">
+        <span className="qr-saved-action text-xs font-bold text-amber-300">
           {quranSavedDrawerOpen
             ? isEn
               ? '▲ Hide'
@@ -172,7 +220,7 @@ export function QuranSavedDrawer() {
       {quranSavedDrawerOpen ? (
         <div className="p-4 border-t border-white/10 space-y-4">
           {totalSaved === 0 ? (
-            <p className="text-xs sm:text-sm font-semibold text-slate-400 text-center py-2">
+            <p className="qr-saved-empty text-xs sm:text-sm font-semibold text-slate-400 text-center py-2">
               {isEn ? (
                 <>
                   No bookmarks or notes saved yet. Tap{' '}
@@ -191,7 +239,7 @@ export function QuranSavedDrawer() {
 
           {quranBookmarks.length > 0 ? (
             <div className="space-y-2">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+              <h4 className="qr-saved-group-title text-xs font-extrabold uppercase tracking-wider text-emerald-300">
                 {isEn
                   ? `🔖 Bookmarks & Last Read (${quranBookmarks.length})`
                   : `🔖 বুকমার্ক ও সর্বশেষ পঠিত (${toBanglaDigits(quranBookmarks.length)})`}
@@ -200,7 +248,7 @@ export function QuranSavedDrawer() {
                 {quranBookmarks.map((b) => (
                   <div
                     key={b.refKey}
-                    className="p-3 rounded-xl bg-white/4 border border-emerald-400/30 flex items-center justify-between gap-2"
+                    className="qr-saved-item p-3 rounded-xl bg-white/4 border border-emerald-400/30 flex items-center justify-between gap-2"
                   >
                     <button
                       type="button"
@@ -214,13 +262,13 @@ export function QuranSavedDrawer() {
                       }
                       className="text-left flex-1 min-w-0"
                     >
-                      <p className="text-xs sm:text-sm font-extrabold text-white truncate">
+                      <p className="qr-saved-item-title text-xs sm:text-sm font-extrabold text-white truncate">
                         {b.surahNameBn} •{' '}
                         {isEn
                           ? `Ayah ${b.ayah}`
                           : `আয়াত ${toBanglaDigits(b.ayah)}`}
                       </p>
-                      <p className="text-[11px] font-bold text-emerald-300 mt-0.5">
+                      <p className="qr-saved-item-meta text-[11px] font-bold text-emerald-300 mt-0.5">
                         {isEn
                           ? `Para ${b.para || 1} • Jump →`
                           : `পারা ${toBanglaDigits(b.para || 1)} ${b.timestamp ? `• ${formatBanglaShortTime(b.timestamp)}` : ''} • ক্লিক করে যান →`}
@@ -238,7 +286,7 @@ export function QuranSavedDrawer() {
                         )
                       }
                       title={isEn ? 'Remove Bookmark' : 'বুকমার্ক মুছুন'}
-                      className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-400/35 text-rose-300 text-xs font-extrabold"
+                      className="qr-danger-action px-2.5 py-1.5 rounded-lg text-xs font-extrabold"
                     >
                       ✕
                     </button>
@@ -250,7 +298,7 @@ export function QuranSavedDrawer() {
 
           {notesList.length > 0 ? (
             <div className="space-y-2">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+              <h4 className="qr-saved-group-title qr-saved-notes-title text-xs font-extrabold uppercase tracking-wider text-amber-300">
                 {isEn
                   ? `📝 Saved Personal Notes (${notesList.length})`
                   : `📝 সংরক্ষিত ব্যক্তিগত নোট (${toBanglaDigits(notesList.length)})`}
@@ -259,7 +307,7 @@ export function QuranSavedDrawer() {
                 {notesList.map((n) => (
                   <div
                     key={n.refKey}
-                    className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 flex items-start justify-between gap-2"
+                    className="qr-saved-item qr-saved-note-item p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 flex items-start justify-between gap-2"
                   >
                     <button
                       type="button"
@@ -273,13 +321,13 @@ export function QuranSavedDrawer() {
                       }
                       className="text-left flex-1 min-w-0"
                     >
-                      <p className="text-xs font-extrabold text-amber-200">
+                      <p className="qr-saved-item-title qr-saved-note-title text-xs font-extrabold text-amber-200">
                         {n.surahNameBn} •{' '}
                         {isEn
                           ? `Ayah ${n.ayah} (Para ${n.para || 1})`
                           : `আয়াত ${toBanglaDigits(n.ayah)} (পারা ${toBanglaDigits(n.para || 1)})`}
                       </p>
-                      <p className="text-xs sm:text-sm font-bold text-white mt-1 break-words">
+                      <p className="qr-saved-item-text text-xs sm:text-sm font-bold text-white mt-1 break-words">
                         “{n.text}”
                       </p>
                     </button>
@@ -287,7 +335,7 @@ export function QuranSavedDrawer() {
                       type="button"
                       onClick={() => deleteAyahPersonalNote(n.refKey)}
                       title={isEn ? 'Delete Note' : 'নোট মুছুন'}
-                      className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-400/35 text-rose-300 text-xs font-extrabold shrink-0"
+                      className="qr-danger-action px-2.5 py-1.5 rounded-lg text-xs font-extrabold shrink-0"
                     >
                       ✕
                     </button>
@@ -375,7 +423,7 @@ export function AyahCard({
         <span className="qr-ayah-badge px-3 py-1 rounded-full text-xs font-extrabold">
           {badgeText}
         </span>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() =>
@@ -387,7 +435,8 @@ export function AyahCard({
                 surahLabel
               )
             }
-            className={`btn-bubble px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+            aria-pressed={bookmarked}
+            className={`qr-bookmark-action btn-bubble px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
               bookmarked
                 ? 'bg-emerald-500 text-slate-950 border-emerald-300 shadow-md'
                 : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-400/40 text-emerald-300'
@@ -407,7 +456,8 @@ export function AyahCard({
               setEditorOpen((prev) => !prev);
               SoundEngine.playTap();
             }}
-            className={`btn-bubble px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+            aria-pressed={editorOpen || Boolean(existingNote)}
+            className={`qr-note-action btn-bubble px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
               existingNote || editorOpen
                 ? 'bg-amber-400 text-slate-950 border-amber-200 shadow-md'
                 : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/40 text-amber-200'
@@ -427,7 +477,7 @@ export function AyahCard({
       <p className="font-arabic qr-arabic-text text-right" dir="rtl" lang="ar">
         {arabic}{' '}
         <span
-          className={`inline-block text-base px-2 py-0.5 rounded-full font-sans ${
+          className={`qr-ayah-number inline-block text-base px-2 py-0.5 rounded-full font-sans ${
             badgeAccentTone === 'amber'
               ? 'bg-amber-500/20 text-amber-400'
               : 'bg-emerald-500/20 text-emerald-300'
@@ -467,14 +517,14 @@ export function AyahCard({
       {bookmarked || existingNote ? (
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {bookmarked ? (
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 border border-emerald-400/50 text-emerald-300">
+            <span className="qr-ayah-status-badge qr-ayah-bookmark-badge px-3 py-1 rounded-full text-xs font-extrabold">
               {isEn
                 ? '🔖 Bookmarked • Last Read Here'
                 : '🔖 বুকমার্ক সংরক্ষিত • এখানে শেষ করেছেন'}
             </span>
           ) : null}
           {existingNote ? (
-            <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 border border-amber-400/50 text-amber-200">
+            <span className="qr-ayah-status-badge qr-ayah-note-badge px-3 py-1 rounded-full text-xs font-extrabold">
               {isEn
                 ? '📝 Personal Note Saved'
                 : '📝 ব্যক্তিগত নোট সংরক্ষিত'}
@@ -493,7 +543,7 @@ export function AyahCard({
               {existingNote.text}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -510,7 +560,7 @@ export function AyahCard({
                 deleteAyahPersonalNote(refKey);
                 setEditorOpen(false);
               }}
-              className="btn-bubble px-3 py-1.5 rounded-lg bg-rose-500/25 border border-rose-400/50 text-rose-200 text-xs font-extrabold"
+              className="qr-danger-action btn-bubble px-3 py-1.5 rounded-lg text-xs font-extrabold"
             >
               {isEn ? '🗑️ Delete' : '🗑️ মুছুন'}
             </button>
@@ -519,10 +569,10 @@ export function AyahCard({
       ) : null}
 
       {editorOpen ? (
-        <div className="p-3.5 rounded-xl bg-black/35 border border-emerald-400/45 space-y-2.5">
+        <div className="qr-note-edit-panel p-3.5 rounded-xl bg-black/35 border border-emerald-400/45 space-y-2.5">
           <label
             htmlFor={`qr-note-input-${sourceType}-${surahNum}-${ayahNum}`}
-            className="block text-xs font-extrabold text-emerald-300"
+            className="qr-note-edit-label block text-xs font-extrabold text-emerald-300"
           >
             {isEn
               ? '📝 Write your note for this Ayah (e.g., Ruku ended / Resume from here):'
@@ -544,7 +594,7 @@ export function AyahCard({
                 setDraftNote(null);
                 SoundEngine.playTap();
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-white/10 text-slate-200 text-xs font-bold"
+              className="qr-note-cancel px-3.5 py-1.5 rounded-xl bg-white/10 text-slate-200 text-xs font-bold"
             >
               {isEn ? 'Cancel' : 'বাতিল'}
             </button>
@@ -556,7 +606,7 @@ export function AyahCard({
                   setDraftNote(null);
                   setEditorOpen(false);
                 }}
-                className="px-3.5 py-1.5 rounded-xl bg-rose-500/25 border border-rose-400/45 text-rose-200 text-xs font-extrabold"
+                className="qr-danger-action px-3.5 py-1.5 rounded-xl text-xs font-extrabold"
               >
                 {isEn ? '🗑️ Delete Note' : '🗑️ নোট মুছুন'}
               </button>
@@ -575,7 +625,7 @@ export function AyahCard({
                 setDraftNote(null);
                 setEditorOpen(false);
               }}
-              className="btn-bubble px-4 py-1.5 rounded-xl bg-linear-to-r from-emerald-400 to-teal-500 text-slate-950 text-xs font-extrabold shadow-md"
+              className="qr-note-save btn-bubble px-4 py-1.5 rounded-xl bg-linear-to-r from-emerald-400 to-teal-500 text-slate-950 text-xs font-extrabold shadow-md"
             >
               {isEn ? '💾 Save Note' : '💾 নোট সেভ করুন'}
             </button>

@@ -100,15 +100,16 @@ export default function CalendarSection() {
                   {HIJRI_MONTHS_BN[dispMonth]} {toBanglaDigits(dispYear)} হিজরি
                 </h2>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
+                  aria-label={isEn ? 'Previous Hijri month' : 'পূর্ববর্তী হিজরি মাস'}
                   onClick={() => {
                     setHijriMonthOffset((v) => v - 1);
                     SoundEngine.playTap();
                   }}
                   title="পূর্ববর্তী হিজরি মাস"
-                  className="btn-bubble w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
+                  className="btn-bubble min-h-11 min-w-11 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
                 >
                   ◀
                 </button>
@@ -118,18 +119,19 @@ export default function CalendarSection() {
                     setHijriMonthOffset(0);
                     SoundEngine.playTap();
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-xs text-rose-200 font-semibold"
+                  className="min-h-11 whitespace-nowrap px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-xs text-rose-200 font-semibold"
                 >
                   আজ
                 </button>
                 <button
                   type="button"
+                  aria-label={isEn ? 'Next Hijri month' : 'পরবর্তী হিজরি মাস'}
                   onClick={() => {
                     setHijriMonthOffset((v) => v + 1);
                     SoundEngine.playTap();
                   }}
                   title="পরবর্তী হিজরি মাস"
-                  className="btn-bubble w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
+                  className="btn-bubble min-h-11 min-w-11 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
                 >
                   ▶
                 </button>
@@ -182,7 +184,7 @@ export default function CalendarSection() {
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-rose-500" /> আজকের হিজরি
               তারিখ
@@ -209,15 +211,16 @@ export default function CalendarSection() {
                   {MONTHS_EN[enMonth]} {enYear}
                 </h2>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
+                  aria-label={isEn ? 'Previous month' : 'পূর্ববর্তী মাস'}
                   onClick={() => {
                     setEnglishMonthOffset((v) => v - 1);
                     SoundEngine.playTap();
                   }}
                   title="Previous Month"
-                  className="btn-bubble w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
+                  className="btn-bubble min-h-11 min-w-11 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
                 >
                   ◀
                 </button>
@@ -227,18 +230,19 @@ export default function CalendarSection() {
                     setEnglishMonthOffset(0);
                     SoundEngine.playTap();
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-xs text-rose-200 font-semibold"
+                  className="min-h-11 whitespace-nowrap px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-xs text-rose-200 font-semibold"
                 >
                   Today
                 </button>
                 <button
                   type="button"
+                  aria-label={isEn ? 'Next month' : 'পরবর্তী মাস'}
                   onClick={() => {
                     setEnglishMonthOffset((v) => v + 1);
                     SoundEngine.playTap();
                   }}
                   title="Next Month"
-                  className="btn-bubble w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
+                  className="btn-bubble min-h-11 min-w-11 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold flex items-center justify-center"
                 >
                   ▶
                 </button>
@@ -292,7 +296,7 @@ export default function CalendarSection() {
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-rose-500" /> Today
               (আজকের তারিখ)

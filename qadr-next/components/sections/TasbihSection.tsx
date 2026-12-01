@@ -44,7 +44,7 @@ export default function TasbihSection() {
             onClick={() =>
               selectTasbihDhikr('سُبْحَانَ اللَّهِ', 'সুবহানাল্লাহ', 33)
             }
-            className="btn-bubble px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
+            className="btn-bubble min-h-11 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
           >
             {isEn ? 'سُبْحَانَ اللَّهِ (33)' : 'سُبْحَانَ اللَّهِ (৩৩)'}
           </button>
@@ -53,7 +53,7 @@ export default function TasbihSection() {
             onClick={() =>
               selectTasbihDhikr('الْحَمْدُ لِلَّهِ', 'আলহামদুলিল্লাহ', 33)
             }
-            className="btn-bubble px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
+            className="btn-bubble min-h-11 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
           >
             {isEn ? 'الْحَمْدُ لِلَّهِ (33)' : 'الْحَمْدُ لِلَّهِ (৩৩)'}
           </button>
@@ -62,7 +62,7 @@ export default function TasbihSection() {
             onClick={() =>
               selectTasbihDhikr('اللَّهُ أَكْبَرُ', 'আল্লাহু আকবার', 34)
             }
-            className="btn-bubble px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
+            className="btn-bubble min-h-11 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
           >
             {isEn ? 'اللَّهُ أَكْبَرُ (34)' : 'اللَّهُ أَكْبَرُ (৩৪)'}
           </button>
@@ -71,7 +71,7 @@ export default function TasbihSection() {
             onClick={() =>
               selectTasbihDhikr('أَسْتَغْفِرُ اللَّهَ', 'আস্তাগফিরুল্লাহ', 100)
             }
-            className="btn-bubble px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
+            className="btn-bubble min-h-11 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-bold"
           >
             {isEn
               ? 'أَسْتَغْفِرُ اللَّهَ (100)'
@@ -101,7 +101,7 @@ export default function TasbihSection() {
           <button
             type="button"
             onClick={incrementTasbih}
-            className="btn-bubble relative w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-linear-to-b from-amber-500/25 to-amber-900/30 border-2 border-amber-400/70 shadow-[0_0_45px_rgba(245,158,11,0.3)] flex flex-col items-center justify-center select-none"
+            className="btn-bubble relative w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-linear-to-b from-amber-500/25 to-amber-900/30 border-2 border-amber-400/70 shadow-[0_0_45px_rgba(245,158,11,0.3)] flex flex-col items-center justify-center select-none active:scale-[0.98]"
           >
             <span
               id="tasbihCurrentCount"
@@ -128,7 +128,7 @@ export default function TasbihSection() {
           <button
             type="button"
             onClick={resetTasbihCount}
-            className="btn-bubble px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 text-xs sm:text-sm font-semibold"
+            className="btn-bubble min-h-11 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 text-xs sm:text-sm font-semibold"
           >
             {isEn ? '↺ Reset' : '↺ রিসেট করুন'}
           </button>

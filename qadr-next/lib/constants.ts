@@ -11,6 +11,7 @@ import type {
 export const STORAGE_KEY = 'salah_qada_superapp_state_v1';
 export const GUEST_NAME_STORAGE_KEY = 'salah_guest_name';
 export const APP_UI_LANG_KEY = 'app_ui_language';
+export const APP_THEME_STORAGE_KEY = 'qadr_app_theme_v1';
 export const WAQT_SETTINGS_STORAGE_KEY = 'qadr_waqt_location_settings_v1';
 export const WAQT_DAILY_CACHE_KEY = 'qadr_waqt_daily_api_cache_v1';
 
