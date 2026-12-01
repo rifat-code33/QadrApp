@@ -33,6 +33,9 @@ export default function SurahsSection() {
   } = useQadr();
 
   const [surahList, setSurahList] = useState<SurahMeta[]>([]);
+  const [metadataLoading, setMetadataLoading] = useState(true);
+  const [metadataError, setMetadataError] = useState(false);
+  const [metadataReloadTick, setMetadataReloadTick] = useState(0);
   const [lengthFilter, setLengthFilter] = useState<'all' | 'large' | 'short'>(
     'all'
   );
@@ -58,13 +61,20 @@ export default function SurahsSection() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchSurahMetadataList().then((list) => {
-      if (!cancelled) setSurahList(list);
-    });
+    fetchSurahMetadataList()
+      .then((list) => {
+        if (!cancelled) setSurahList(list);
+      })
+      .catch(() => {
+        if (!cancelled) setMetadataError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setMetadataLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [metadataReloadTick]);
 
   useEffect(() => {
     if (!activeSurahNumber) return;
@@ -253,7 +263,30 @@ export default function SurahsSection() {
           id="surahDirectoryGrid"
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
         >
-          {filtered.length === 0 ? (
+          {metadataLoading ? (
+            <div className="col-span-full glass-card qr-reader-panel p-6 text-center text-sm text-slate-300">
+              {isEn ? 'Loading Surah directory…' : 'সূরার তালিকা লোড হচ্ছে…'}
+            </div>
+          ) : metadataError ? (
+            <div className="col-span-full glass-card qr-reader-panel space-y-3 p-6 text-center text-sm text-rose-200">
+              <p>
+                {isEn
+                  ? 'The Surah directory could not be loaded.'
+                  : 'সূরার তালিকা লোড করা যায়নি।'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMetadataLoading(true);
+                  setMetadataError(false);
+                  setMetadataReloadTick((tick) => tick + 1);
+                }}
+                className="qr-action-primary btn-bubble min-h-11 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950"
+              >
+                {isEn ? 'Retry' : 'আবার চেষ্টা করুন'}
+              </button>
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="col-span-full glass-card qr-reader-panel p-6 text-center text-sm text-slate-400">
               {isEn ? 'No matching Surah found' : 'কোনো সূরা খুঁজে পাওয়া যায়নি'}
             </div>

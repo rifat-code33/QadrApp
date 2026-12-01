@@ -22,16 +22,24 @@ export default function DuasSection() {
       ? DUAS_DATA
       : DUAS_DATA.filter((d) => d.cat === activeCategory);
 
-  const copyDuaText = (text: string) => {
-    if (
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard &&
-      navigator.clipboard.writeText
-    ) {
-      navigator.clipboard.writeText(text).catch(() => {});
+  const copyDuaText = async (text: string) => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      showToast(
+        isEn ? 'Clipboard is unavailable' : 'ক্লিপবোর্ড ব্যবহার করা যাচ্ছে না'
+      );
+      return;
     }
-    SoundEngine.playSuccess();
-    showToast(isEn ? '📋 Dua copied to clipboard' : '📋 দোয়া কপি করা হয়েছে');
+    try {
+      await navigator.clipboard.writeText(text);
+      SoundEngine.playSuccess();
+      showToast(isEn ? '📋 Dua copied to clipboard' : '📋 দোয়া কপি করা হয়েছে');
+    } catch {
+      SoundEngine.playAlert();
+      showToast(
+        isEn ? 'Could not copy Dua' : 'দোয়া কপি করা যায়নি',
+        isEn ? 'Check clipboard permissions and try again' : 'অনুমতি যাচাই করে আবার চেষ্টা করুন'
+      );
+    }
   };
 
   return (

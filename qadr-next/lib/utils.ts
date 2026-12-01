@@ -40,9 +40,55 @@ export const HIJRI_MONTHS_BN = [
   'জিলহজ',
 ];
 
+export const HIJRI_MONTHS_EN = [
+  'Muharram',
+  'Safar',
+  'Rabi al-Awwal',
+  'Rabi al-Thani',
+  'Jumada al-Awwal',
+  'Jumada al-Thani',
+  'Rajab',
+  'Sha’ban',
+  'Ramadan',
+  'Shawwal',
+  'Dhu al-Qi’dah',
+  'Dhu al-Hijjah',
+];
+
+export interface HijriDateParts {
+  day: number;
+  month: number;
+  year: number;
+}
+
+export interface HijriCalendarMonth extends HijriDateParts {
+  firstDay: Date;
+  firstWeekday: number;
+  days: number;
+}
+
 export function toBanglaDigits(input: string | number | null | undefined): string {
   const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
   return String(input ?? '').replace(/\d/g, (d) => bnDigits[Number(d)]);
+}
+
+export function isValidDateKey(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (year < 1000 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const date = new Date(year, month - 1, day, 12);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
 }
 
 export function getDateKey(dateObj: Date): string {
@@ -52,28 +98,109 @@ export function getDateKey(dateObj: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-export function getFormattedDates(dateObj: Date) {
-  const dayBn = DAYS_BN[dateObj.getDay()];
-  const gregorianBn = `${dayBn}, ${toBanglaDigits(dateObj.getDate())} ${MONTHS_BN[dateObj.getMonth()]} ${toBanglaDigits(dateObj.getFullYear())}`;
-
-  let hijriBn = '১৩ জমাদিউস সানি, ১৪৪৮ হিজরি';
+export function getHijriDateParts(dateObj: Date): HijriDateParts | null {
+  if (!Number.isFinite(dateObj.getTime())) return null;
   try {
     const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
       day: 'numeric',
       month: 'numeric',
       year: 'numeric',
     }).formatToParts(dateObj);
-    const hDay = parseInt(parts.find((p) => p.type === 'day')?.value || '13', 10);
-    const hMonth =
-      parseInt(parts.find((p) => p.type === 'month')?.value || '6', 10) - 1;
-    const hYear = parseInt(
-      parts.find((p) => p.type === 'year')?.value || '1448',
+    const day = parseInt(parts.find((part) => part.type === 'day')?.value || '', 10);
+    const month = parseInt(
+      parts.find((part) => part.type === 'month')?.value || '',
       10
     );
-    hijriBn = `${toBanglaDigits(hDay)} ${HIJRI_MONTHS_BN[hMonth] || 'জমাদিউস সানি'}, ${toBanglaDigits(hYear)} হিজরি`;
+    const year = parseInt(
+      parts.find((part) => part.type === 'year')?.value || '',
+      10
+    );
+    if (
+      !Number.isInteger(day) ||
+      day < 1 ||
+      day > 30 ||
+      !Number.isInteger(month) ||
+      month < 1 ||
+      month > 12 ||
+      !Number.isInteger(year) ||
+      year < 1
+    ) {
+      return null;
+    }
+    return { day, month, year };
   } catch {
-    // Fallback string retained
+    return null;
   }
+}
+
+export function getHijriCalendarMonth(
+  dateObj: Date,
+  monthOffset: number
+): HijriCalendarMonth | null {
+  const current = getHijriDateParts(dateObj);
+  if (!current || !Number.isSafeInteger(monthOffset)) return null;
+
+  const targetMonthIndex = current.year * 12 + current.month - 1 + monthOffset;
+  const targetYear = Math.floor(targetMonthIndex / 12);
+  const targetMonth = ((targetMonthIndex % 12) + 12) % 12 + 1;
+  const estimate = new Date(dateObj);
+  estimate.setDate(
+    estimate.getDate() + Math.round(monthOffset * 29.53059)
+  );
+  if (!Number.isFinite(estimate.getTime())) return null;
+
+  for (let offset = -40; offset <= 40; offset += 1) {
+    const candidate = new Date(estimate);
+    candidate.setDate(estimate.getDate() + offset);
+    candidate.setHours(12, 0, 0, 0);
+    const parts = getHijriDateParts(candidate);
+    if (
+      parts?.day === 1 &&
+      parts.month === targetMonth &&
+      parts.year === targetYear
+    ) {
+      let days = 0;
+      for (let day = 0; day < 30; day += 1) {
+        const calendarDate = new Date(candidate);
+        calendarDate.setDate(candidate.getDate() + day);
+        const calendarParts = getHijriDateParts(calendarDate);
+        if (
+          calendarParts?.month !== targetMonth ||
+          calendarParts.year !== targetYear
+        ) {
+          break;
+        }
+        days += 1;
+      }
+      if (days >= 29 && days <= 30) {
+        return {
+          day: 1,
+          month: targetMonth,
+          year: targetYear,
+          firstDay: candidate,
+          firstWeekday: candidate.getDay(),
+          days,
+        };
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+export function getFormattedDates(dateObj: Date, lang: UiLanguage = 'bn') {
+  const dayBn = DAYS_BN[dateObj.getDay()];
+  const gregorianBn = `${dayBn}, ${toBanglaDigits(dateObj.getDate())} ${MONTHS_BN[dateObj.getMonth()]} ${toBanglaDigits(dateObj.getFullYear())}`;
+
+  const hijriParts = getHijriDateParts(dateObj);
+  const monthNames = lang === 'en' ? HIJRI_MONTHS_EN : HIJRI_MONTHS_BN;
+  const hijriBn = hijriParts
+    ? lang === 'en'
+      ? `${hijriParts.day} ${monthNames[hijriParts.month - 1]}, ${hijriParts.year} AH`
+      : `${toBanglaDigits(hijriParts.day)} ${monthNames[hijriParts.month - 1]}, ${toBanglaDigits(hijriParts.year)} হিজরি`
+    : lang === 'en'
+      ? 'Hijri date unavailable'
+      : 'হিজরি তারিখ অনুপলব্ধ';
 
   return { dayBn, gregorianBn, hijriBn };
 }
@@ -149,14 +276,10 @@ export function parseApiTimeHHMM(
   fallbackM: number
 ): { hour: number; min: number } {
   if (!rawStr) return { hour: fallbackH, min: fallbackM };
-  const cleaned = String(rawStr).split(' ')[0].trim();
-  const parts = cleaned.split(':');
-  const h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  if (Number.isNaN(h) || Number.isNaN(m)) {
-    return { hour: fallbackH, min: fallbackM };
-  }
-  return { hour: h, min: m };
+  const cleaned = rawStr.trim().split(/\s+/)[0];
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(cleaned);
+  if (!match) return { hour: fallbackH, min: fallbackM };
+  return { hour: Number(match[1]), min: Number(match[2]) };
 }
 
 export function subtractMinutesFromHM(
@@ -277,12 +400,13 @@ export function safeLocalStorageGet(key: string): string | null {
   }
 }
 
-export function safeLocalStorageSet(key: string, value: string): void {
-  if (typeof window === 'undefined') return;
+export function safeLocalStorageSet(key: string, value: string): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(key, value);
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 

@@ -20,10 +20,14 @@ import {
   DEFAULT_WAQT_LOCATION_SETTINGS,
   GUEST_NAME_STORAGE_KEY,
   PRESET_WAQT_CITIES,
+  QURAN_BOOKMARKS_KEY,
   QURAN_LAST_READ_KEY,
+  QURAN_NOTES_KEY,
+  QURAN_READER_PREFS_KEY,
   SECTIONS_META,
   STORAGE_KEY,
   SURAH_NAMES_BN,
+  WAQT_SETTINGS_STORAGE_KEY,
   createInitialAppState,
 } from './constants';
 import {
@@ -78,6 +82,7 @@ import {
   getFormattedDates,
   getWaqtDisplayLabels,
   getWaqtTimingPhase,
+  isValidDateKey,
   makeAyahRefKey,
   safeLocalStorageGet,
   safeLocalStorageRemove,
@@ -328,7 +333,10 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const settings = overrideSettings || locSettingsRef.current;
       const lang = overrideLang || langRef.current;
       const currentNow = new Date();
-      const { timings } = await fetchDailyPrayerTimes(settings, currentNow);
+      const { timings, fromCache } = await fetchDailyPrayerTimes(
+        settings,
+        currentNow
+      );
       if (timings) {
         const updatedWaqts = applyTimingsToWaqts(
           appStateRef.current.waqts,
@@ -337,19 +345,32 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         );
         persistAppState({ ...appStateRef.current, waqts: updatedWaqts });
         if (showUserToast) {
-          SoundEngine.playSuccess();
+          if (!fromCache) SoundEngine.playSuccess();
           showToast(
-            lang === 'en'
-              ? '🕌 Daily Prayer Times Updated'
-              : '🕌 আজকের ওয়াক্তের সময় আপডেট হয়েছে',
-            lang === 'en' ? settings.customLabelEn : settings.customLabelBn
+            fromCache
+              ? lang === 'en'
+                ? '🕌 Saved Prayer Timings Loaded'
+                : '🕌 সংরক্ষিত ওয়াক্তের সময় ব্যবহার করা হচ্ছে'
+              : lang === 'en'
+                ? '🕌 Daily Prayer Times Updated'
+                : '🕌 আজকের ওয়াক্তের সময় আপডেট হয়েছে',
+            fromCache
+              ? lang === 'en'
+                ? 'Using validated timings for this location'
+                : 'এই অবস্থানের যাচাইকৃত সংরক্ষিত সময় ব্যবহার হচ্ছে'
+              : lang === 'en'
+                ? settings.customLabelEn
+                : settings.customLabelBn
           );
         }
       } else if (showUserToast) {
         showToast(
           lang === 'en'
-            ? 'Using offline/default Dhaka timings'
-            : 'অফলাইন/ডিফল্ট ঢাকা সময় ব্যবহৃত হচ্ছে'
+            ? 'Could not load updated prayer timings'
+            : 'নামাজের সময় আপডেট করা যায়নি',
+          lang === 'en'
+            ? 'Your currently saved schedule has been kept'
+            : 'আপনার সংরক্ষিত বর্তমান সময়সূচি অপরিবর্তিত রাখা হয়েছে'
         );
       }
     },
@@ -394,18 +415,30 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
         if (!OfflinePackageEngine.hasKey('surah_meta_list')) {
           await fetchSurahMetadataList();
+          if (!OfflinePackageEngine.hasKey('surah_meta_list')) {
+            throw new Error('Surah directory could not be saved for offline use.');
+          }
           refreshOfflineStats();
         }
 
-        const tasks: Array<() => Promise<unknown>> = [];
+        const tasks: Array<{
+          key: string;
+          load: () => Promise<unknown>;
+        }> = [];
         for (let p = 1; p <= 30; p++) {
           if (!OfflinePackageEngine.hasKey(`juz_${p}`)) {
-            tasks.push(() => fetchVerifiedParaBundle(p, langRef.current));
+            tasks.push({
+              key: `juz_${p}`,
+              load: () => fetchVerifiedParaBundle(p, langRef.current),
+            });
           }
         }
         for (let s = 1; s <= 114; s++) {
           if (!OfflinePackageEngine.hasKey(`surah_${s}`)) {
-            tasks.push(() => fetchVerifiedSurahBundle(s, langRef.current));
+            tasks.push({
+              key: `surah_${s}`,
+              load: () => fetchVerifiedSurahBundle(s, langRef.current),
+            });
           }
         }
 
@@ -418,7 +451,16 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
             );
           }
           const batch = tasks.slice(i, i + BATCH_SIZE);
-          await Promise.all(batch.map((fn) => fn()));
+          await Promise.all(
+            batch.map(async (task) => {
+              await task.load();
+              if (!OfflinePackageEngine.hasKey(task.key)) {
+                throw new Error(
+                  'Quran data could not be saved for offline use.'
+                );
+              }
+            })
+          );
           refreshOfflineStats();
           await new Promise((r) => setTimeout(r, 120));
         }
@@ -524,8 +566,12 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       }
 
       const todayKey = getDateKey(currentNow);
-      if (loaded.lastTrackedDateKey && loaded.lastTrackedDateKey !== todayKey) {
-        loaded = resetWaqtsForNewDay(loaded, todayKey, initialLang);
+      if (isValidDateKey(loaded.lastTrackedDateKey)) {
+        if (todayKey > loaded.lastTrackedDateKey) {
+          loaded = resetWaqtsForNewDay(loaded, todayKey, initialLang);
+        } else {
+          loaded.waqts = reformatWaqtsForLanguage(loaded.waqts, initialLang);
+        }
       } else {
         loaded.lastTrackedDateKey = todayKey;
         loaded.waqts = reformatWaqtsForLanguage(loaded.waqts, initialLang);
@@ -566,14 +612,9 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
       // 5. Register service worker if present
       if ('serviceWorker' in navigator) {
-        fetch('/sw.js', { method: 'HEAD' })
-          .then((res) => {
-            if (res.ok) {
-              return navigator.serviceWorker.register('/sw.js');
-            }
-            return undefined;
-          })
-          .catch(() => {});
+        navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+          console.error('Service worker registration failed:', error);
+        });
       }
 
       // 6. Sync offline IndexedDB package
@@ -600,7 +641,10 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
         const tickDateKey = getDateKey(tickNow);
         let current = appStateRef.current;
-        if (current.lastTrackedDateKey !== tickDateKey) {
+        if (
+          isValidDateKey(current.lastTrackedDateKey) &&
+          tickDateKey > current.lastTrackedDateKey
+        ) {
           current = resetWaqtsForNewDay(
             current,
             tickDateKey,
@@ -1729,7 +1773,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       SoundEngine.playSuccess();
       showToast(
@@ -1754,47 +1798,43 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   const importQadrBackupJson = useCallback(
     (file: File) => {
       const en = langRef.current === 'en';
+      if (file.size > 10 * 1024 * 1024) {
+        showToast(
+          en ? '❌ Backup file is too large' : '❌ ব্যাকআপ ফাইলটি অনেক বড়',
+          en
+            ? 'Choose a JSON backup smaller than 10 MB'
+            : '১০ এমবির কম আকারের JSON ব্যাকআপ নির্বাচন করুন'
+        );
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const parsed = parseQadrBackupJson(String(e.target?.result || '{}'));
-
-          let restoredLang: UiLanguage = langRef.current;
-          if (
-            parsed.appUiLanguage === 'en' ||
-            parsed.appUiLanguage === 'bn'
-          ) {
-            restoredLang = parsed.appUiLanguage;
-            setAppUiLanguageState(restoredLang);
-            langRef.current = restoredLang;
-            safeLocalStorageSet(APP_UI_LANG_KEY, restoredLang);
-            if (typeof document !== 'undefined') {
-              document.documentElement.lang = restoredLang;
-            }
+          const contents = e.target?.result;
+          if (typeof contents !== 'string') {
+            throw new Error('Backup file could not be read as text');
           }
+          const parsed = parseQadrBackupJson(contents);
 
-          if (typeof parsed.guestName === 'string' && parsed.guestName.trim()) {
-            const g = parsed.guestName.trim();
-            safeLocalStorageSet(GUEST_NAME_STORAGE_KEY, g);
-            setGuestName(g);
-          }
-
-          let nextLoc = locSettingsRef.current;
-          if (
-            parsed.waqtLocationSettings &&
-            typeof parsed.waqtLocationSettings === 'object'
-          ) {
-            nextLoc = { ...nextLoc, ...parsed.waqtLocationSettings };
-            setWaqtLocationSettingsState(nextLoc);
-            locSettingsRef.current = nextLoc;
-            saveWaqtLocationSettings(nextLoc);
-          }
-
-          if (parsed.appState && typeof parsed.appState === 'object') {
+          const restoredLang = parsed.appUiLanguage ?? langRef.current;
+          const restoredGuestName =
+            parsed.guestName === undefined ? undefined : parsed.guestName.trim();
+          const nextLoc = parsed.waqtLocationSettings
+            ? { ...locSettingsRef.current, ...parsed.waqtLocationSettings }
+            : null;
+          let nextState: AppState | null = null;
+          if (parsed.appState) {
             const cur = appStateRef.current;
-            const nextState: AppState = {
+            const importedState: AppState = {
               ...cur,
               ...parsed.appState,
+              waqts: parsed.appState.waqts
+                ? parsed.appState.waqts.map((waqt) => ({
+                    ...waqt,
+                    autoQadaLogged: waqt.autoQadaLogged ?? false,
+                  }))
+                : cur.waqts,
               user: {
                 ...cur.user,
                 ...(parsed.appState.user || {}),
@@ -1807,52 +1847,127 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
               },
             };
             const validSec = SECTIONS_META.some(
-              (s) => s.id === nextState.activeSection
+              (s) => s.id === importedState.activeSection
             );
             if (!validSec) {
-              nextState.activeSection = 'dashboard';
+              importedState.activeSection = 'dashboard';
             }
-            nextState.waqts = reformatWaqtsForLanguage(
-              nextState.waqts,
+            importedState.waqts = reformatWaqtsForLanguage(
+              importedState.waqts,
               restoredLang
             );
-            persistAppState(nextState);
+            nextState = importedState;
+          }
+
+          const nextPrefs = parsed.quranReaderPrefs
+            ? { ...quranReaderPrefs, ...parsed.quranReaderPrefs }
+            : null;
+          const storageUpdates = new Map<string, string | null>();
+          if (parsed.appUiLanguage !== undefined) {
+            storageUpdates.set(APP_UI_LANG_KEY, restoredLang);
+          }
+          if (restoredGuestName !== undefined) {
+            storageUpdates.set(
+              GUEST_NAME_STORAGE_KEY,
+              restoredGuestName || null
+            );
+          }
+          if (nextLoc) {
+            storageUpdates.set(
+              WAQT_SETTINGS_STORAGE_KEY,
+              JSON.stringify(nextLoc)
+            );
+          }
+          if (nextState) {
+            storageUpdates.set(STORAGE_KEY, JSON.stringify(nextState));
+          }
+          if (nextPrefs) {
+            storageUpdates.set(
+              QURAN_READER_PREFS_KEY,
+              JSON.stringify(nextPrefs)
+            );
+          }
+          if (parsed.quranBookmarks) {
+            storageUpdates.set(
+              QURAN_BOOKMARKS_KEY,
+              JSON.stringify(parsed.quranBookmarks)
+            );
+          }
+          if (parsed.quranNotes) {
+            storageUpdates.set(
+              QURAN_NOTES_KEY,
+              JSON.stringify(parsed.quranNotes)
+            );
+          }
+          if (parsed.quranLastRead !== undefined) {
+            storageUpdates.set(
+              QURAN_LAST_READ_KEY,
+              parsed.quranLastRead
+                ? JSON.stringify(parsed.quranLastRead)
+                : null
+            );
+          }
+
+          const previousValues = new Map<string, string | null>();
+          const appliedKeys: string[] = [];
+          try {
+            for (const key of storageUpdates.keys()) {
+              previousValues.set(key, window.localStorage.getItem(key));
+            }
+            for (const [key, value] of storageUpdates) {
+              if (value === null) {
+                window.localStorage.removeItem(key);
+              } else {
+                window.localStorage.setItem(key, value);
+              }
+              appliedKeys.push(key);
+            }
+          } catch (storageError) {
+            let rollbackFailed = false;
+            for (const key of appliedKeys.reverse()) {
+              try {
+                const previousValue = previousValues.get(key);
+                if (previousValue === null || previousValue === undefined) {
+                  window.localStorage.removeItem(key);
+                } else {
+                  window.localStorage.setItem(key, previousValue);
+                }
+              } catch {
+                rollbackFailed = true;
+              }
+            }
+            throw new Error(
+              rollbackFailed
+                ? 'Backup restore failed and some prior data could not be restored.'
+                : 'Backup restore failed before app state was changed.',
+              { cause: storageError }
+            );
+          }
+
+          if (parsed.appUiLanguage !== undefined) {
+            setAppUiLanguageState(restoredLang);
+            langRef.current = restoredLang;
+            document.documentElement.lang = restoredLang;
+          }
+          if (restoredGuestName !== undefined) setGuestName(restoredGuestName);
+          if (nextLoc) {
+            setWaqtLocationSettingsState(nextLoc);
+            locSettingsRef.current = nextLoc;
+          }
+          if (nextState) {
+            appStateRef.current = nextState;
+            setAppState(nextState);
             applySectionCssVars(nextState.activeSection);
           }
-
-          if (
-            parsed.quranReaderPrefs &&
-            typeof parsed.quranReaderPrefs === 'object'
-          ) {
-            setQuranReaderPrefsState((prev) => {
-              const next = { ...prev, ...parsed.quranReaderPrefs };
-              saveQuranReaderPrefs(next);
-              return next;
-            });
-          }
-
-          if (Array.isArray(parsed.quranBookmarks)) {
-            saveQuranBookmarksList(parsed.quranBookmarks);
+          if (nextPrefs) setQuranReaderPrefsState(nextPrefs);
+          if (parsed.quranBookmarks) {
             setQuranBookmarksState(parsed.quranBookmarks);
           }
-
-          if (parsed.quranNotes && typeof parsed.quranNotes === 'object') {
-            saveQuranNotesMap(parsed.quranNotes);
-            setQuranNotesState(parsed.quranNotes);
-          }
-
-          if (
-            parsed.quranLastRead &&
-            typeof parsed.quranLastRead === 'object'
-          ) {
-            safeLocalStorageSet(
-              QURAN_LAST_READ_KEY,
-              JSON.stringify(parsed.quranLastRead)
-            );
+          if (parsed.quranNotes) setQuranNotesState(parsed.quranNotes);
+          if (parsed.quranLastRead !== undefined) {
             setQuranLastReadState(parsed.quranLastRead);
           }
-
-          refreshDailyPrayerTimesFromApi(false, nextLoc, restoredLang);
+          refreshDailyPrayerTimesFromApi(false, nextLoc ?? undefined, restoredLang);
           SoundEngine.playSuccess();
           showToast(
             en
@@ -1862,19 +1977,35 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
               ? 'All prayer, Qada, dhikr, bookmarks & notes are restored'
               : 'সব নামাজ, কাজা, তাসবিহ, বুকমার্ক ও নোট ফিরে এসেছে'
           );
-        } catch {
+        } catch (error) {
           SoundEngine.playAlert();
           showToast(
-            en ? '❌ Invalid Backup JSON File' : '❌ সঠিক ব্যাকআপ ফাইল নয়',
-            en
-              ? 'Please select a valid Qadr JSON backup file'
-              : 'অনুগ্রহ করে Qadr অ্যাপের বৈধ JSON ব্যাকআপ ফাইল দিন'
+            en ? '❌ Backup restore failed' : '❌ ব্যাকআপ রিস্টোর ব্যর্থ',
+            error instanceof Error
+              ? error.message
+              : en
+                ? 'Check the backup file and available storage, then retry'
+                : 'ব্যাকআপ ফাইল ও স্টোরেজ যাচাই করে আবার চেষ্টা করুন'
           );
         }
       };
+      reader.onerror = () => {
+        SoundEngine.playAlert();
+        showToast(
+          en ? '❌ Could not read backup file' : '❌ ব্যাকআপ ফাইল পড়া যায়নি',
+          en
+            ? 'The file may be damaged or unavailable'
+            : 'ফাইলটি ক্ষতিগ্রস্ত বা পড়ার অনুপযোগী হতে পারে'
+        );
+      };
+      reader.onabort = () => {
+        showToast(
+          en ? 'Backup restore cancelled' : 'ব্যাকআপ রিস্টোর বাতিল করা হয়েছে'
+        );
+      };
       reader.readAsText(file);
     },
-    [persistAppState, refreshDailyPrayerTimesFromApi, showToast]
+    [quranReaderPrefs, refreshDailyPrayerTimesFromApi, showToast]
   );
 
   const refreshOfflineAppCacheSafely = useCallback(async () => {
@@ -1889,9 +2020,12 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           ? 'App shell updated while keeping all your saved data safe'
           : 'আপনার সব ডেটা অক্ষত রেখেই অফলাইন ক্যাশ আপডেট করা হয়েছে'
       );
-    } catch {
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unknown cache refresh error';
       showToast(
-        en ? 'Offline cache check completed' : 'অফলাইন ক্যাশ চেক সম্পন্ন হয়েছে'
+        en ? 'Offline cache refresh failed' : 'অফলাইন ক্যাশ রিফ্রেশ ব্যর্থ',
+        message
       );
     }
   }, [showToast]);

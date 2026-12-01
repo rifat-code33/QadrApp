@@ -1,9 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQadr } from '@/lib/app-context';
 import { SoundEngine } from '@/lib/sound-engine';
-import { HIJRI_MONTHS_BN, getFormattedDates, toBanglaDigits } from '@/lib/utils';
+import {
+  HIJRI_MONTHS_BN,
+  HIJRI_MONTHS_EN,
+  getDateKey,
+  getFormattedDates,
+  getHijriCalendarMonth,
+  getHijriDateParts,
+  toBanglaDigits,
+} from '@/lib/utils';
 
 const MONTHS_EN = [
   'January',
@@ -35,37 +43,22 @@ export default function CalendarSection() {
   const [hijriMonthOffset, setHijriMonthOffset] = useState(0);
   const [englishMonthOffset, setEnglishMonthOffset] = useState(0);
 
-  const { hijriBn } = getFormattedDates(now);
-
-  // Hijri calculations
-  let baseMonth = 5;
-  let baseYear = 1448;
-  let todayHijriDay = 6;
-  try {
-    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      day: 'numeric',
-      month: 'numeric',
-      year: 'numeric',
-    }).formatToParts(now);
-    todayHijriDay = parseInt(
-      parts.find((p) => p.type === 'day')?.value || '6',
-      10
-    );
-    baseMonth =
-      parseInt(parts.find((p) => p.type === 'month')?.value || '6', 10) - 1;
-    baseYear = parseInt(
-      parts.find((p) => p.type === 'year')?.value || '1448',
-      10
-    );
-  } catch {
-    // Fallback
-  }
-
-  const totalMonths = baseYear * 12 + baseMonth + hijriMonthOffset;
-  const dispYear = Math.floor(totalMonths / 12);
-  const dispMonth = ((totalMonths % 12) + 12) % 12;
-  const startOffset = (((dispMonth + dispYear) % 7) + 7) % 7;
-  const daysInHijriMonth = dispMonth % 2 === 0 ? 30 : 29;
+  const dateKey = getDateKey(now);
+  const { hijriBn } = getFormattedDates(now, isEn ? 'en' : 'bn');
+  const hijriAnchorDate = useMemo(() => {
+    const [year, month, day] = dateKey.split('-').map(Number);
+    return new Date(year, month - 1, day, 12);
+  }, [dateKey]);
+  const todayHijri = useMemo(
+    () => getHijriDateParts(hijriAnchorDate),
+    [hijriAnchorDate]
+  );
+  const hijriMonth = useMemo(
+    () => getHijriCalendarMonth(hijriAnchorDate, hijriMonthOffset),
+    [hijriAnchorDate, hijriMonthOffset]
+  );
+  const startOffset = hijriMonth?.firstWeekday || 0;
+  const daysInHijriMonth = hijriMonth?.days || 0;
 
   // English Gregorian calculations
   const targetDate = new Date(
@@ -97,7 +90,13 @@ export default function CalendarSection() {
                   id="hijriMonthTitle"
                   className="text-xl sm:text-2xl font-bold text-white mt-2"
                 >
-                  {HIJRI_MONTHS_BN[dispMonth]} {toBanglaDigits(dispYear)} হিজরি
+                  {hijriMonth
+                    ? isEn
+                      ? `${HIJRI_MONTHS_EN[hijriMonth.month - 1]} ${hijriMonth.year} AH`
+                      : `${HIJRI_MONTHS_BN[hijriMonth.month - 1]} ${toBanglaDigits(hijriMonth.year)} হিজরি`
+                    : isEn
+                      ? 'Hijri calendar unavailable'
+                      : 'হিজরি ক্যালেন্ডার অনুপলব্ধ'}
                 </h2>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -121,7 +120,7 @@ export default function CalendarSection() {
                   }}
                   className="min-h-11 whitespace-nowrap px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/35 text-xs text-rose-200 font-semibold"
                 >
-                  আজ
+                  {isEn ? 'Today' : 'আজ'}
                 </button>
                 <button
                   type="button"
@@ -138,48 +137,63 @@ export default function CalendarSection() {
               </div>
             </div>
             <p className="text-xs text-rose-200/90 mt-2">
-              আজ: <strong id="hijriTodayLabel">{hijriBn}</strong>
+              {isEn ? 'Today: ' : 'আজ: '}
+              <strong id="hijriTodayLabel">{hijriBn}</strong>
             </p>
 
             {/* Hijri Month Grid */}
             <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mt-5 text-center text-xs">
-              <div className="text-slate-400 font-bold py-1">রবি</div>
-              <div className="text-slate-400 font-bold py-1">সোম</div>
-              <div className="text-slate-400 font-bold py-1">মঙ্গল</div>
-              <div className="text-slate-400 font-bold py-1">বুধ</div>
-              <div className="text-slate-400 font-bold py-1">বৃহঃ</div>
-              <div className="text-rose-400 font-bold py-1">জুমা</div>
-              <div className="text-slate-400 font-bold py-1">শনি</div>
+              {(isEn
+                ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                : ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'জুমা', 'শনি']
+              ).map((day, index) => (
+                <div
+                  key={day}
+                  className={`${index === 5 ? 'text-rose-400' : 'text-slate-400'} font-bold py-1`}
+                >
+                  {day}
+                </div>
+              ))}
               <div
                 id="hijriCalendarDays"
                 className="col-span-7 grid grid-cols-7 gap-1.5 sm:gap-2"
               >
-                {Array.from({ length: startOffset }).map((_, i) => (
-                  <div key={`h-empty-${i}`} />
-                ))}
-                {Array.from({ length: daysInHijriMonth }, (_, idx) => {
-                  const d = idx + 1;
-                  const isToday =
-                    hijriMonthOffset === 0 && d === todayHijriDay;
-                  const isAyyamBeed = d === 13 || d === 14 || d === 15;
-                  const isFriday = (startOffset + d - 1) % 7 === 5;
-                  return (
-                    <div
-                      key={`h-day-${d}`}
-                      className={`py-2 rounded-xl font-bold text-xs sm:text-sm transition ${
-                        isToday
-                          ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/40'
-                          : isAyyamBeed
-                            ? 'bg-rose-500/15 border border-rose-400/50 text-rose-200'
-                            : isFriday
-                              ? 'bg-white/4 text-rose-300'
-                              : 'bg-white/2 text-slate-200'
-                      }`}
-                    >
-                      {toBanglaDigits(d)}
-                    </div>
-                  );
-                })}
+                {hijriMonth ? (
+                  <>
+                    {Array.from({ length: startOffset }).map((_, i) => (
+                      <div key={`h-empty-${i}`} />
+                    ))}
+                    {Array.from({ length: daysInHijriMonth }, (_, idx) => {
+                      const d = idx + 1;
+                      const isToday =
+                        hijriMonthOffset === 0 && d === todayHijri?.day;
+                      const isAyyamBeed = d >= 13 && d <= 15;
+                      const isFriday = (startOffset + d - 1) % 7 === 5;
+                      return (
+                        <div
+                          key={`h-day-${d}`}
+                          className={`py-2 rounded-xl font-bold text-xs sm:text-sm transition ${
+                            isToday
+                              ? 'bg-rose-500 text-white shadow-lg shadow-rose-500/40'
+                              : isAyyamBeed
+                                ? 'bg-rose-500/15 border border-rose-400/50 text-rose-200'
+                                : isFriday
+                                  ? 'bg-white/4 text-rose-300'
+                                  : 'bg-white/2 text-slate-200'
+                          }`}
+                        >
+                          {isEn ? d : toBanglaDigits(d)}
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <p className="col-span-7 py-8 text-sm text-slate-400">
+                    {isEn
+                      ? 'This browser cannot calculate the Hijri calendar.'
+                      : 'এই ব্রাউজারে হিজরি ক্যালেন্ডার গণনা করা যাচ্ছে না।'}
+                  </p>
+                )}
               </div>
             </div>
           </div>

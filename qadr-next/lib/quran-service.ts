@@ -41,9 +41,61 @@ interface AlquranSurahDto {
   revelationType: string;
 }
 
-export function setQuranCache<T>(key: string, data: T): void {
-  safeLocalStorageSet(QURAN_CACHE_PREFIX + key, JSON.stringify(data));
-  OfflinePackageEngine.putQuranRecord(key, data).catch(() => {});
+function isValidSurahMetadata(value: unknown): value is SurahMeta[] {
+  if (!Array.isArray(value) || value.length !== 114) return false;
+  const numbers = new Set<number>();
+  return value.every((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const meta = item as Partial<SurahMeta>;
+    if (
+      !Number.isSafeInteger(meta.number) ||
+      (meta.number ?? 0) < 1 ||
+      (meta.number ?? 0) > 114 ||
+      typeof meta.name !== 'string' ||
+      typeof meta.englishName !== 'string' ||
+      typeof meta.banglaName !== 'string' ||
+      !Number.isSafeInteger(meta.numberOfAyahs) ||
+      (meta.numberOfAyahs ?? 0) < 1 ||
+      (meta.numberOfAyahs ?? 0) > 286 ||
+      (meta.revelationType !== 'মাক্কী' &&
+        meta.revelationType !== 'মাদানী') ||
+      numbers.has(meta.number as number)
+    ) {
+      return false;
+    }
+    numbers.add(meta.number as number);
+    return true;
+  });
+}
+
+function isValidApiSurah(value: unknown): value is AlquranSurahDto {
+  if (!value || typeof value !== 'object') return false;
+  const surah = value as Partial<AlquranSurahDto>;
+  return (
+    Number.isSafeInteger(surah.number) &&
+    (surah.number ?? 0) >= 1 &&
+    (surah.number ?? 0) <= 114 &&
+    typeof surah.name === 'string' &&
+    typeof surah.englishName === 'string' &&
+    Number.isSafeInteger(surah.numberOfAyahs) &&
+    (surah.numberOfAyahs ?? 0) >= 1 &&
+    (surah.numberOfAyahs ?? 0) <= 286 &&
+    (surah.revelationType === 'Meccan' ||
+      surah.revelationType === 'Medinan')
+  );
+}
+
+export async function setQuranCache<T>(
+  key: string,
+  data: T
+): Promise<boolean> {
+  const serialized = JSON.stringify(data);
+  const savedToLocalStorage =
+    serialized !== undefined &&
+    safeLocalStorageSet(QURAN_CACHE_PREFIX + key, serialized);
+  if (savedToLocalStorage) OfflinePackageEngine.cachedKeySet.add(key);
+  const savedToIndexedDB = await OfflinePackageEngine.putQuranRecord(key, data);
+  return savedToLocalStorage || savedToIndexedDB;
 }
 
 export function getQuranCache<T>(key: string): T | null {
@@ -167,7 +219,7 @@ export async function fetchVerifiedParaBundle(
             english: enAyahs[i]?.text || '',
           })),
         };
-        setQuranCache(cacheKey, updated);
+        await setQuranCache(cacheKey, updated);
         return updated;
       }
     } catch {
@@ -219,49 +271,46 @@ export async function fetchVerifiedParaBundle(
     }),
   };
 
-  setQuranCache(cacheKey, bundle);
+  await setQuranCache(cacheKey, bundle);
   return bundle;
 }
 
 export async function fetchSurahMetadataList(): Promise<SurahMeta[]> {
-  const cachedMeta = await getQuranCacheAsync<SurahMeta[]>('surah_meta_list');
-  if (Array.isArray(cachedMeta) && cachedMeta.length === 114) {
+  const cachedMeta = await getQuranCacheAsync<unknown>('surah_meta_list');
+  if (isValidSurahMetadata(cachedMeta)) {
     return cachedMeta;
   }
 
-  try {
-    const resp = await fetch(`${QURAN_API_BASE}/surah`);
-    if (resp.ok) {
-      const json = await resp.json();
-      const data = (json?.data || []) as AlquranSurahDto[];
-      const list: SurahMeta[] = data.map((s) => ({
-        number: s.number,
-        name: s.name,
-        englishName: s.englishName,
-        banglaName: SURAH_NAMES_BN[s.number] || s.englishName,
-        numberOfAyahs: s.numberOfAyahs,
-        revelationType: s.revelationType === 'Meccan' ? 'মাক্কী' : 'মাদানী',
-      }));
-      if (list.length > 0) {
-        setQuranCache('surah_meta_list', list);
-        return list;
-      }
-    }
-  } catch {
-    // Fallback below
+  const response = await fetch(`${QURAN_API_BASE}/surah`);
+  if (!response.ok) {
+    throw new Error('Surah directory could not be loaded.');
   }
 
-  return Object.keys(SURAH_NAMES_BN).map((k) => {
-    const num = Number(k);
-    return {
-      number: num,
-      name: '',
-      englishName: `Surah ${num}`,
-      banglaName: SURAH_NAMES_BN[num],
-      numberOfAyahs: num >= 78 ? 10 : 50,
-      revelationType: 'মাক্কী',
-    };
-  });
+  const json: unknown = await response.json();
+  const data =
+    json && typeof json === 'object' && 'data' in json
+      ? json.data
+      : null;
+  if (
+    !Array.isArray(data) ||
+    data.length !== 114 ||
+    !data.every(isValidApiSurah)
+  ) {
+    throw new Error('Surah directory response was incomplete or invalid.');
+  }
+  const list: SurahMeta[] = data.map((surah) => ({
+    number: surah.number,
+    name: surah.name,
+    englishName: surah.englishName,
+    banglaName: SURAH_NAMES_BN[surah.number] || '',
+    numberOfAyahs: surah.numberOfAyahs,
+    revelationType: surah.revelationType === 'Meccan' ? 'মাক্কী' : 'মাদানী',
+  }));
+  if (!isValidSurahMetadata(list)) {
+    throw new Error('Surah directory response was incomplete or invalid.');
+  }
+  await setQuranCache('surah_meta_list', list);
+  return list;
 }
 
 export async function fetchVerifiedSurahBundle(
@@ -301,7 +350,7 @@ export async function fetchVerifiedSurahBundle(
             english: enAyahs[i]?.text || '',
           })),
         };
-        setQuranCache(cacheKey, updated);
+        await setQuranCache(cacheKey, updated);
         return updated;
       }
     } catch {
@@ -352,6 +401,6 @@ export async function fetchVerifiedSurahBundle(
     })),
   };
 
-  setQuranCache(cacheKey, bundle);
+  await setQuranCache(cacheKey, bundle);
   return bundle;
 }

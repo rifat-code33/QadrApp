@@ -4,6 +4,22 @@ import { safeLocalStorageSet } from './utils';
 
 export const OFFLINE_SHELL_CACHE_NAME = 'salah-qada-offline-v2';
 
+function getNextStaticAssetUrls(html: string): string[] {
+  const urls = new Set<string>();
+  const attributePattern = /(?:src|href)=["']([^"']*\/_next\/static\/[^"']+)["']/g;
+  for (const match of html.matchAll(attributePattern)) {
+    try {
+      const url = new URL(match[1], window.location.origin);
+      if (url.origin === window.location.origin) {
+        urls.add(`${url.pathname}${url.search}`);
+      }
+    } catch {
+      // Ignore malformed asset references in the cached shell.
+    }
+  }
+  return [...urls];
+}
+
 class OfflinePackageEngineClass {
   readonly DB_NAME = 'salah_qada_offline_db';
   readonly DB_VERSION = 1;
@@ -21,6 +37,9 @@ class OfflinePackageEngineClass {
 
   readonly APP_ASSET_URLS = [
     '/',
+    '/manifest.json',
+    '/sw.js',
+    '/images/app-logo.jpg',
     '/images/male-takbir.jpg',
     '/images/male-qiyam.jpg',
     '/images/male-ruku.jpg',
@@ -43,7 +62,16 @@ class OfflinePackageEngineClass {
     }
     if (this.dbPromise) return this.dbPromise;
 
-    this.dbPromise = new Promise((resolve) => {
+    const openingPromise = new Promise<IDBDatabase | null>((resolve) => {
+      let settled = false;
+      const resolveOnce = (db: IDBDatabase | null) => {
+        if (settled) {
+          db?.close();
+          return;
+        }
+        settled = true;
+        resolve(db);
+      };
       try {
         const req = indexedDB.open(this.DB_NAME, this.DB_VERSION);
         req.onupgradeneeded = (event) => {
@@ -52,26 +80,40 @@ class OfflinePackageEngineClass {
             db.createObjectStore(this.STORE_NAME);
           }
         };
-        req.onsuccess = (event) =>
-          resolve((event.target as IDBOpenDBRequest).result);
-        req.onerror = () => resolve(null);
+        req.onsuccess = (event) => {
+          const db = (event.target as IDBOpenDBRequest).result;
+          db.onversionchange = () => {
+            db.close();
+            this.dbPromise = null;
+          };
+          resolveOnce(db);
+        };
+        req.onerror = () => resolveOnce(null);
+        req.onblocked = () => resolveOnce(null);
       } catch {
-        resolve(null);
+        resolveOnce(null);
       }
     });
-    return this.dbPromise;
+    this.dbPromise = openingPromise;
+    void openingPromise.then((db) => {
+      if (!db && this.dbPromise === openingPromise) this.dbPromise = null;
+    });
+    return openingPromise;
   }
 
   async putQuranRecord<T>(key: string, value: T): Promise<boolean> {
-    this.cachedKeySet.add(key);
     const db = await this.openDB();
     if (!db) return false;
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(this.STORE_NAME, 'readwrite');
         tx.objectStore(this.STORE_NAME).put(value, key);
-        tx.oncomplete = () => resolve(true);
+        tx.oncomplete = () => {
+          this.cachedKeySet.add(key);
+          resolve(true);
+        };
         tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
       } catch {
         resolve(false);
       }
@@ -85,7 +127,8 @@ class OfflinePackageEngineClass {
       try {
         const tx = db.transaction(this.STORE_NAME, 'readonly');
         const req = tx.objectStore(this.STORE_NAME).get(key);
-        req.onsuccess = () => resolve((req.result as T) || null);
+        req.onsuccess = () =>
+          resolve(req.result === undefined ? null : (req.result as T));
         req.onerror = () => resolve(null);
       } catch {
         resolve(null);
@@ -126,12 +169,23 @@ class OfflinePackageEngineClass {
     if (typeof caches !== 'undefined') {
       try {
         const cache = await caches.open(this.ASSET_CACHE_BUCKET);
-        const keys = await cache.keys();
-        this.cachedAssetsCount = keys.length;
-        this.expectedAssetsCount = Math.max(1, keys.length);
+        const shell = await cache.match('/');
+        const staticAssets = shell
+          ? getNextStaticAssetUrls(await shell.clone().text())
+          : [];
+        const requiredAssets = [...new Set([...this.APP_ASSET_URLS, ...staticAssets])];
+        this.expectedAssetsCount = requiredAssets.length;
+        const cachedAssets = await Promise.all(
+          requiredAssets.map((url) => cache.match(url))
+        );
+        this.cachedAssetsCount = cachedAssets.filter(Boolean).length;
       } catch {
-        // Ignore Cache API errors
+        this.expectedAssetsCount = this.APP_ASSET_URLS.length;
+        this.cachedAssetsCount = 0;
       }
+    } else {
+      this.expectedAssetsCount = this.APP_ASSET_URLS.length;
+      this.cachedAssetsCount = 0;
     }
   }
 
@@ -176,39 +230,50 @@ class OfflinePackageEngineClass {
 
   async preCacheAppAssets(onProgress?: () => void): Promise<void> {
     if (!this.isBrowserSafe() || typeof caches === 'undefined') {
-      this.expectedAssetsCount = 1;
-      this.cachedAssetsCount = 1;
-      return;
+      throw new Error('Offline storage is not available in this browser.');
     }
-    try {
-      const cache = await caches.open(this.ASSET_CACHE_BUCKET);
-      let cachedCount = 0;
-      let reachableCount = 0;
 
-      for (const url of this.APP_ASSET_URLS) {
-        if (this.isPaused) break;
-        try {
-          const existing = await cache.match(url);
-          if (existing) {
-            reachableCount += 1;
-            cachedCount += 1;
-          } else {
-            const resp = await fetch(url, { cache: 'no-cache' });
-            if (resp && (resp.ok || resp.type === 'opaque')) {
-              await cache.put(url, resp.clone());
-              reachableCount += 1;
-              cachedCount += 1;
-            }
+    const cache = await caches.open(this.ASSET_CACHE_BUCKET);
+    const shellResponse =
+      (await cache.match('/')) || (await fetch('/', { cache: 'no-cache' }));
+    if (!shellResponse.ok) {
+      throw new Error('The app shell could not be cached.');
+    }
+    if (!(await cache.match('/'))) {
+      await cache.put('/', shellResponse.clone());
+    }
+
+    const staticAssets = getNextStaticAssetUrls(
+      await shellResponse.clone().text()
+    );
+    const requiredAssets = [
+      ...new Set([...this.APP_ASSET_URLS, ...staticAssets]),
+    ];
+    this.expectedAssetsCount = requiredAssets.length;
+    this.cachedAssetsCount = 0;
+    const failures: string[] = [];
+
+    for (const url of requiredAssets) {
+      if (this.isPaused) break;
+      try {
+        if (!(await cache.match(url))) {
+          const response = await fetch(url, { cache: 'no-cache' });
+          if (!response.ok && response.type !== 'opaque') {
+            throw new Error(`Asset request failed: ${url}`);
           }
-          this.expectedAssetsCount = Math.max(1, reachableCount);
-          this.cachedAssetsCount = Math.max(this.cachedAssetsCount, cachedCount);
-          onProgress?.();
-        } catch {
-          // Skip unreachable optional assets gracefully
+          await cache.put(url, response.clone());
         }
+        this.cachedAssetsCount += 1;
+      } catch {
+        failures.push(url);
       }
-    } catch {
-      // Ignore Cache API errors
+      onProgress?.();
+    }
+
+    if (!this.isPaused && failures.length > 0) {
+      throw new Error(
+        `Could not save ${failures.length} required app asset${failures.length === 1 ? '' : 's'} offline.`
+      );
     }
   }
 }
@@ -217,27 +282,19 @@ export const OfflinePackageEngine = new OfflinePackageEngineClass();
 
 export async function refreshOfflineShellCache(): Promise<void> {
   if (typeof window === 'undefined') return;
-  if ('serviceWorker' in navigator) {
-    try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) {
-        await reg.update();
-      }
-    } catch {
-      // Service worker optional
-    }
+  if (typeof caches === 'undefined' || !('serviceWorker' in navigator)) {
+    throw new Error('Offline cache support is not available in this browser.');
   }
-  if (typeof caches !== 'undefined') {
-    const cache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
-    const urlsToCache: string[] = ['/'];
-    try {
-      const manifestHead = await fetch('/manifest.json', { method: 'HEAD' });
-      if (manifestHead.ok) {
-        urlsToCache.push('/manifest.json');
-      }
-    } catch {
-      // manifest.json optional
-    }
-    await Promise.allSettled(urlsToCache.map((u) => cache.add(u)));
+  const registration =
+    (await navigator.serviceWorker.getRegistration()) ||
+    (await navigator.serviceWorker.register('/sw.js'));
+  if (navigator.onLine !== false) {
+    await registration.update();
+  }
+  const cache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
+  const urlsToCache = ['/', '/manifest.json', '/sw.js'];
+  const results = await Promise.allSettled(urlsToCache.map((url) => cache.add(url)));
+  if (results.some((result) => result.status === 'rejected')) {
+    throw new Error('Some offline shell files could not be refreshed.');
   }
 }

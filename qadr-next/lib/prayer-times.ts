@@ -7,11 +7,31 @@ import type { UiLanguage, WaqtItem, WaqtLocationSettings } from './types';
 import {
   format24To12Display,
   getDateKey,
+  isValidDateKey,
   parseApiTimeHHMM,
   safeLocalStorageGet,
   safeLocalStorageSet,
   subtractMinutesFromHM,
 } from './utils';
+
+const TIMING_KEYS = [
+  'Fajr',
+  'Sunrise',
+  'Dhuhr',
+  'Asr',
+  'Maghrib',
+  'Isha',
+] as const;
+
+function isValidTimings(value: unknown): value is AladhanTimings {
+  if (!value || typeof value !== 'object') return false;
+  return TIMING_KEYS.every((key) => {
+    const time = (value as Record<string, unknown>)[key];
+    if (typeof time !== 'string') return false;
+    const clock = time.trim().split(/\s+/)[0];
+    return /^([01]?\d|2[0-3]):([0-5]\d)$/.test(clock);
+  });
+}
 
 export interface AladhanTimings {
   Fajr?: string;
@@ -92,46 +112,67 @@ export async function fetchDailyPrayerTimes(
 ): Promise<{ timings: AladhanTimings | null; fromCache: boolean }> {
   const todayKey = getDateKey(now);
   const schoolParam = settings.madhab === 'shafii' ? 0 : 1;
-  const lat = Number(settings.lat || 23.8103).toFixed(4);
-  const lon = Number(settings.lon || 90.4125).toFixed(4);
+  const rawLat = Number(settings.lat);
+  const rawLon = Number(settings.lon);
+  const lat = (
+    Number.isFinite(rawLat) && rawLat >= -90 && rawLat <= 90
+      ? rawLat
+      : 23.8103
+  ).toFixed(4);
+  const lon = (
+    Number.isFinite(rawLon) && rawLon >= -180 && rawLon <= 180
+      ? rawLon
+      : 90.4125
+  ).toFixed(4);
   const cacheSignature = `${todayKey}_${lat}_${lon}_${schoolParam}`;
-
-  try {
-    const rawCache = safeLocalStorageGet(WAQT_DAILY_CACHE_KEY);
-    if (rawCache) {
-      const parsedCache = JSON.parse(rawCache) as {
-        signature?: string;
-        timings?: AladhanTimings;
-      };
-      if (
-        parsedCache &&
-        parsedCache.signature === cacheSignature &&
-        parsedCache.timings
-      ) {
-        return { timings: parsedCache.timings, fromCache: true };
-      }
-    }
-  } catch {
-    // Ignore cache parse errors
-  }
-
-  const readLastCachedFallback = (): AladhanTimings | null => {
+  const locationSignature = `${lat}_${lon}_${schoolParam}`;
+  const readCachedTimings = () => {
     try {
       const rawCache = safeLocalStorageGet(WAQT_DAILY_CACHE_KEY);
-      if (rawCache) {
-        const parsedCache = JSON.parse(rawCache) as {
-          timings?: AladhanTimings;
-        };
-        if (parsedCache?.timings) return parsedCache.timings;
+      if (!rawCache) return null;
+      const value: unknown = JSON.parse(rawCache);
+      if (!value || typeof value !== 'object') return null;
+      const cache = value as {
+        signature?: unknown;
+        timings?: unknown;
+        updatedAt?: unknown;
+      };
+      if (
+        typeof cache.signature !== 'string' ||
+        !isValidTimings(cache.timings)
+      ) {
+        return null;
       }
+      if (cache.signature === cacheSignature) {
+        return cache.timings;
+      }
+      const suffix = `_${locationSignature}`;
+      if (!cache.signature.endsWith(suffix)) return null;
+      const cachedDateKey = cache.signature.slice(0, -suffix.length);
+      const updatedAt = cache.updatedAt;
+      if (
+        !isValidDateKey(cachedDateKey) ||
+        cachedDateKey > todayKey ||
+        typeof updatedAt !== 'number' ||
+        !Number.isFinite(updatedAt) ||
+        now.getTime() - updatedAt > 48 * 60 * 60 * 1000 ||
+        updatedAt > now.getTime() + 5 * 60 * 1000
+      ) {
+        return null;
+      }
+      return cache.timings;
     } catch {
-      // Ignore
+      return null;
     }
-    return null;
   };
 
+  const cachedTimings = readCachedTimings();
+  if (cachedTimings) {
+    return { timings: cachedTimings, fromCache: true };
+  }
+
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { timings: readLastCachedFallback(), fromCache: true };
+    return { timings: null, fromCache: true };
   }
 
   try {
@@ -141,9 +182,16 @@ export async function fetchDailyPrayerTimes(
     const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${yyyy}?latitude=${lat}&longitude=${lon}&method=1&school=${schoolParam}`;
     const resp = await fetch(url);
     if (!resp.ok) throw new Error('Aladhan API unavailable');
-    const json = await resp.json();
-    const timings = (json?.data?.timings || null) as AladhanTimings | null;
-    if (timings) {
+    const json: unknown = await resp.json();
+    const data =
+      json && typeof json === 'object' && 'data' in json
+        ? json.data
+        : null;
+    const timings =
+      data && typeof data === 'object' && 'timings' in data
+        ? data.timings
+        : null;
+    if (isValidTimings(timings)) {
       safeLocalStorageSet(
         WAQT_DAILY_CACHE_KEY,
         JSON.stringify({
@@ -155,8 +203,8 @@ export async function fetchDailyPrayerTimes(
       return { timings, fromCache: false };
     }
   } catch {
-    // Fallback to cached timings
+    // Use only validated cached timings for the same location.
   }
 
-  return { timings: readLastCachedFallback(), fromCache: true };
+  return { timings: readCachedTimings(), fromCache: true };
 }

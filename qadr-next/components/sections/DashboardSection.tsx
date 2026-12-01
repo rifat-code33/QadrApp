@@ -29,21 +29,10 @@ export default function DashboardSection() {
     openAutoQadaInLedger,
   } = useQadr();
 
-  const { gregorianBn, hijriBn } = getFormattedDates(now);
-
-  let hijriDisplay = hijriBn;
-  if (isEn) {
-    try {
-      hijriDisplay =
-        new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        }).format(now) + ' AH';
-    } catch {
-      hijriDisplay = hijriBn;
-    }
-  }
+  const { gregorianBn, hijriBn: hijriDisplay } = getFormattedDates(
+    now,
+    isEn ? 'en' : 'bn'
+  );
 
   const gregorianDisplay = isEn
     ? now.toLocaleDateString('en-US', {
