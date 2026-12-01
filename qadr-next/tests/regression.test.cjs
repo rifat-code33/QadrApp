@@ -33,8 +33,10 @@ const {
 } = require('../lib/qada-helpers.ts');
 const {
   fetchDailyPrayerTimes,
+  getPrayerTimesLocalDateKey,
   hasPrayerTimesDateChanged,
   PrayerTimesRequestManager,
+  SAFE_FALLBACK_TIMINGS,
 } = require('../lib/prayer-times.ts');
 const { WAQT_DAILY_CACHE_KEY } = require('../lib/constants.ts');
 const {
@@ -85,14 +87,27 @@ function createMemoryCache(initialEntries = []) {
 function installOfflineTestGlobals(cache) {
   global.window = { location: { origin: 'https://qadr.test' } };
   global.document = { documentElement: { outerHTML: '' } };
+  const cacheBuckets = new Map([
+    [OfflinePackageEngine.ASSET_CACHE_BUCKET, cache],
+    [OFFLINE_SHELL_CACHE_NAME, createMemoryCache()],
+  ]);
   global.caches = {
     async open(name) {
-      assert.equal(name, OfflinePackageEngine.ASSET_CACHE_BUCKET);
-      return cache;
+      if (!cacheBuckets.has(name)) {
+        cacheBuckets.set(name, createMemoryCache());
+      }
+      return cacheBuckets.get(name);
+    },
+    async delete(name) {
+      return cacheBuckets.delete(name);
     },
   };
   OfflinePackageEngine.isPaused = false;
+  OfflinePackageEngine.isRunning = false;
+  OfflinePackageEngine.assetsPendingPromotion = false;
+  OfflinePackageEngine.quranPackageVerified = false;
   OfflinePackageEngine.cachedKeySet.clear();
+  return cacheBuckets;
 }
 
 function createBackupPayload(appState = createInitialAppState()) {
@@ -192,26 +207,167 @@ test('backup parser accepts valid export and rejects malformed or duplicate Qada
   assert.throws(() => parseQadrBackupJson(JSON.stringify(duplicateQada)));
 });
 
-test('prayer date rollover uses the local calendar date in both directions', () => {
-  const beforeMidnight = new Date(2026, 11, 1, 23, 59, 59);
-  const afterMidnight = new Date(2026, 11, 2, 0, 0, 1);
-  const sameDateLater = new Date(2026, 11, 1, 23, 59, 59);
-
+test('offline Quran records require every edition before counting as cached', () => {
+  const surah = {
+    number: 1,
+    arabicName: 'الفاتحة',
+    englishName: 'Al-Fatihah',
+    banglaName: 'আল-ফাতিহা',
+    numberOfAyahs: 1,
+    ayahs: [
+      {
+        numberInSurah: 1,
+        juz: 1,
+        arabic: 'بِسْمِ اللَّهِ',
+        bangla: 'পরম করুণাময়',
+        english: 'In the name of Allah',
+        transliteration: 'Bismillah',
+      },
+    ],
+  };
+  assert.equal(OfflinePackageEngine.isValidQuranRecord('surah_1', surah), true);
   assert.equal(
-    hasPrayerTimesDateChanged('2026-12-01', sameDateLater),
+    OfflinePackageEngine.isValidQuranRecord('surah_1', {
+      ...surah,
+      ayahs: [{ ...surah.ayahs[0], english: '' }],
+    }),
     false
-  );
-  assert.equal(
-    hasPrayerTimesDateChanged('2026-12-01', afterMidnight),
-    true
-  );
-  assert.equal(
-    hasPrayerTimesDateChanged('2026-12-02', beforeMidnight),
-    true
   );
 });
 
-test('prayer-time lookup never reuses a previous local date cache', async () => {
+test('offline storage setup reports persistence and browser quota estimates', async () => {
+  Object.defineProperty(global, 'navigator', {
+    configurable: true,
+    value: {
+      storage: {
+        async persist() {
+          return true;
+        },
+        async estimate() {
+          return { usage: 128, quota: 1024 };
+        },
+      },
+    },
+  });
+
+  await OfflinePackageEngine.requestPersistentStorage();
+
+  assert.equal(OfflinePackageEngine.persistentStorage, 'granted');
+  assert.equal(OfflinePackageEngine.storageUsageBytes, 128);
+  assert.equal(OfflinePackageEngine.storageQuotaBytes, 1024);
+});
+
+test('Dhaka and London use their own calendar dates for the same instant', () => {
+  const instant = new Date('2026-12-01T20:30:00Z');
+  const dhaka = {
+    ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    cityKey: 'dhaka',
+    lat: 23.8103,
+    lon: 90.4125,
+  };
+  const london = {
+    ...dhaka,
+    cityKey: 'london',
+    lat: 51.5072,
+    lon: -0.1276,
+  };
+
+  assert.equal(getPrayerTimesLocalDateKey(dhaka, instant), '2026-12-02');
+  assert.equal(getPrayerTimesLocalDateKey(london, instant), '2026-12-01');
+});
+
+test('Dhaka and New York use their own calendar dates for the same instant', () => {
+  const instant = new Date('2026-12-02T02:00:00Z');
+  const dhaka = { ...DEFAULT_WAQT_LOCATION_SETTINGS, cityKey: 'dhaka' };
+  const newYork = {
+    ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    cityKey: 'newyork',
+    lat: 40.7128,
+    lon: -74.006,
+  };
+
+  assert.equal(getPrayerTimesLocalDateKey(dhaka, instant), '2026-12-02');
+  assert.equal(getPrayerTimesLocalDateKey(newYork, instant), '2026-12-01');
+});
+
+test('selected-location midnight rollover is timezone-aware', () => {
+  const dhaka = { ...DEFAULT_WAQT_LOCATION_SETTINGS, cityKey: 'dhaka' };
+  const beforeDhakaMidnight = new Date('2026-12-01T17:59:59Z');
+  const afterDhakaMidnight = new Date('2026-12-01T18:00:01Z');
+  const newYork = {
+    ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    cityKey: 'newyork',
+    lat: 40.7128,
+    lon: -74.006,
+  };
+  const beforeNewYorkMidnight = new Date('2026-12-02T04:59:59Z');
+  const afterNewYorkMidnight = new Date('2026-12-02T05:00:01Z');
+
+  assert.equal(getPrayerTimesLocalDateKey(dhaka, beforeDhakaMidnight), '2026-12-01');
+  assert.equal(getPrayerTimesLocalDateKey(dhaka, afterDhakaMidnight), '2026-12-02');
+  assert.equal(
+    hasPrayerTimesDateChanged(
+      '2026-12-01',
+      getPrayerTimesLocalDateKey(dhaka, afterDhakaMidnight)
+    ),
+    true
+  );
+  assert.equal(
+    getPrayerTimesLocalDateKey(newYork, beforeNewYorkMidnight),
+    '2026-12-01'
+  );
+  assert.equal(
+    getPrayerTimesLocalDateKey(newYork, afterNewYorkMidnight),
+    '2026-12-02'
+  );
+});
+
+test('GPS and manual city switching use the selected location timezone', () => {
+  const storage = new Map();
+  global.window = {
+    location: { origin: 'https://qadr.test' },
+    localStorage: {
+      getItem(key) {
+        return storage.get(key) ?? null;
+      },
+      setItem(key, value) {
+        storage.set(key, value);
+      },
+    },
+  };
+  const gps = {
+    ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    mode: 'gps',
+    cityKey: '',
+    lat: 40.7128,
+    lon: -74.006,
+  };
+  storage.set(
+    WAQT_DAILY_CACHE_KEY,
+    JSON.stringify({
+      signature: '2026-12-01_40.7128_-74.0060_1',
+      dateKey: '2026-12-01',
+      timeZone: 'America/New_York',
+      latitude: '40.7128',
+      longitude: '-74.0060',
+      schoolParam: 1,
+      timings: SAFE_FALLBACK_TIMINGS,
+    })
+  );
+  const instant = new Date('2026-12-02T02:00:00Z');
+
+  assert.equal(getPrayerTimesLocalDateKey(gps, instant), '2026-12-01');
+  assert.equal(
+    getPrayerTimesLocalDateKey(
+      { ...gps, mode: 'city', cityKey: 'london' },
+      instant
+    ),
+    '2026-12-02'
+  );
+  assert.equal(getPrayerTimesLocalDateKey(gps, instant), '2026-12-01');
+});
+
+test('offline lookup rejects yesterday cache and applies explicit safe timings', async () => {
   const staleTimings = {
     Fajr: '04:00',
     Sunrise: '05:00',
@@ -226,6 +382,11 @@ test('prayer-time lookup never reuses a previous local date cache', async () => 
       getItem() {
         return JSON.stringify({
           signature: '2026-12-01_23.8103_90.4125_1',
+          dateKey: '2026-12-01',
+          timeZone: 'Asia/Dhaka',
+          latitude: '23.8103',
+          longitude: '90.4125',
+          schoolParam: 1,
           timings: staleTimings,
           updatedAt: Date.now(),
         });
@@ -240,10 +401,37 @@ test('prayer-time lookup never reuses a previous local date cache', async () => 
 
   const result = await fetchDailyPrayerTimes(
     DEFAULT_WAQT_LOCATION_SETTINGS,
-    new Date(2026, 11, 2, 0, 1)
+    new Date('2026-12-02T00:01:00Z')
   );
 
-  assert.equal(result.timings, null);
+  assert.equal(result.source, 'fallback');
+  assert.deepEqual(result.timings, SAFE_FALLBACK_TIMINGS);
+  assert.equal(result.localDateKey, '2026-12-02');
+});
+
+test('offline lookup without today cache returns the defined fallback', async () => {
+  global.window = {
+    location: { origin: 'https://qadr.test' },
+    localStorage: {
+      getItem() {
+        return null;
+      },
+      setItem() {},
+    },
+  };
+  Object.defineProperty(global, 'navigator', {
+    configurable: true,
+    value: { onLine: false },
+  });
+
+  const result = await fetchDailyPrayerTimes(
+    DEFAULT_WAQT_LOCATION_SETTINGS,
+    new Date('2026-12-02T00:01:00Z')
+  );
+
+  assert.equal(result.source, 'fallback');
+  assert.deepEqual(result.timings, SAFE_FALLBACK_TIMINGS);
+  assert.equal(result.localDateKey, '2026-12-02');
 });
 
 test('only the latest location request can publish prayer times', async () => {
@@ -287,7 +475,7 @@ test('only the latest location request can publish prayer times', async () => {
     const { requestId, signal } = manager.begin();
     const response = await fetchDailyPrayerTimes(
       settings,
-      new Date(2026, 11, 2, 0, 1),
+      new Date('2026-12-02T00:01:00Z'),
       signal
     );
     if (manager.isCurrent(requestId) && response.timings) {
@@ -300,7 +488,10 @@ test('only the latest location request can publish prayer times', async () => {
   const latestRequest = runRequest(latestLocation);
   assert.equal(pending.get('10.0000').signal.aborted, true);
   const latestUrl = new URL(pending.get('30.0000').url);
-  assert.equal(latestUrl.pathname.includes('/02-12-2026'), true);
+  assert.equal(
+    Number(latestUrl.pathname.split('/').pop()),
+    Math.floor(new Date('2026-12-02T00:01:00Z').getTime() / 1000)
+  );
   assert.equal(latestUrl.searchParams.get('latitude'), '30.0000');
   assert.equal(latestUrl.searchParams.get('longitude'), '40.0000');
   assert.equal(latestUrl.searchParams.get('school'), '1');
@@ -314,7 +505,15 @@ test('only the latest location request can publish prayer times', async () => {
     Isha: '19:20',
   };
   pending.get('30.0000').resolve(
-    new Response(JSON.stringify({ data: { timings: latestTimings } }))
+    new Response(
+      JSON.stringify({
+        data: {
+          timings: latestTimings,
+          date: { gregorian: { date: '02-12-2026' } },
+          meta: { timezone: 'Etc/UTC' },
+        },
+      })
+    )
   );
   await latestRequest;
 
@@ -326,6 +525,8 @@ test('only the latest location request can publish prayer times', async () => {
             ...latestTimings,
             Fajr: '04:00',
           },
+          date: { gregorian: { date: '02-12-2026' } },
+          meta: { timezone: 'Etc/UTC' },
         },
       })
     )
@@ -336,28 +537,42 @@ test('only the latest location request can publish prayer times', async () => {
   const savedCache = JSON.parse(storage.get(WAQT_DAILY_CACHE_KEY));
   assert.equal(savedCache.signature.startsWith('2026-12-02_'), true);
   assert.equal(savedCache.signature.includes('_30.0000_40.0000_'), true);
+  assert.equal(savedCache.timeZone, 'Etc/UTC');
 });
 
-test('offline download refreshes the shell and all assets from the current response', async () => {
+test('offline download stages current assets and promotes the shell last', async () => {
   const oldHtml = '<html><body>previous-build</body></html>';
   const currentHtml =
     '<html><head><link href="/_next/static/css/current.css"></head><body><script src="/_next/static/chunks/current.js"></script></body></html>';
   const cache = createMemoryCache([['/', new Response(oldHtml)]]);
   const requests = [];
-  installOfflineTestGlobals(cache);
+  const cacheBuckets = installOfflineTestGlobals(cache);
   global.fetch = async (url, options) => {
     const pathname = new URL(url, 'https://qadr.test').pathname;
     requests.push({ pathname, options });
     if (pathname === '/') return new Response(currentHtml);
+    if (pathname.endsWith('.css')) {
+      return new Response(
+        '@font-face{src:url(/_next/static/media/qadr.woff2)}'
+      );
+    }
     return new Response(`fresh:${pathname}`);
   };
 
   await OfflinePackageEngine.preCacheAppAssets();
 
-  assert.equal(await (await cache.match('/')).text(), currentHtml);
+  assert.equal(await (await cache.match('/')).text(), oldHtml);
+  const stage = cacheBuckets.get('salah-qada-full-pkg-staging-v1');
+  assert.equal(await (await stage.match('/')).text(), currentHtml);
   assert.equal(
-    await (await cache.match('/_next/static/chunks/current.js')).text(),
+    await (await stage.match('/_next/static/chunks/current.js')).text(),
     'fresh:/_next/static/chunks/current.js'
+  );
+  assert.equal(
+    await (
+      await stage.match('/_next/static/media/qadr.woff2')
+    ).text(),
+    'fresh:/_next/static/media/qadr.woff2'
   );
   assert.equal(
     requests.every((request) => request.options.cache === 'no-store'),
@@ -370,8 +585,22 @@ test('offline download refreshes the shell and all assets from the current respo
     '1'
   );
   assert.equal(
+    requests.some(
+      (request) => request.pathname === '/_next/static/media/qadr.woff2'
+    ),
+    true
+  );
+  assert.equal(
     OfflinePackageEngine.cachedAssetsCount,
     OfflinePackageEngine.expectedAssetsCount
+  );
+  await OfflinePackageEngine.commitAppAssetStage();
+  assert.equal(await (await cache.match('/')).text(), currentHtml);
+  assert.equal(
+    await (
+      await cacheBuckets.get(OFFLINE_SHELL_CACHE_NAME).match('/')
+    ).text(),
+    currentHtml
   );
 });
 
@@ -383,7 +612,7 @@ test('failed current-asset fetch preserves stale bytes but does not count them a
     ['/', new Response('<html><body>old-shell</body></html>')],
     ['/_next/static/css/current.css', new Response(staleCss)],
   ]);
-  installOfflineTestGlobals(cache);
+  const cacheBuckets = installOfflineTestGlobals(cache);
   global.fetch = async (url) => {
     const pathname = new URL(url, 'https://qadr.test').pathname;
     if (pathname === '/') return new Response(currentHtml);
@@ -398,7 +627,10 @@ test('failed current-asset fetch preserves stale bytes but does not count them a
     /Could not save 1 required app asset/
   );
 
-  assert.equal(await (await cache.match('/')).text(), currentHtml);
+  assert.equal(
+    await (await cache.match('/')).text(),
+    '<html><body>old-shell</body></html>'
+  );
   assert.equal(
     await (await cache.match('/_next/static/css/current.css')).text(),
     staleCss
@@ -407,6 +639,26 @@ test('failed current-asset fetch preserves stale bytes but does not count them a
     OfflinePackageEngine.cachedAssetsCount,
     OfflinePackageEngine.expectedAssetsCount - 1
   );
+  assert.equal(OfflinePackageEngine.getProgressStats().isComplete, false);
+  assert.equal(
+    await cacheBuckets.get(OFFLINE_SHELL_CACHE_NAME).match('/'),
+    undefined
+  );
+});
+
+test('a failed latest-shell request leaves the active offline shell untouched', async () => {
+  const oldHtml = '<html><body>installed-shell</body></html>';
+  const cache = createMemoryCache([['/', new Response(oldHtml)]]);
+  installOfflineTestGlobals(cache);
+  global.fetch = async () => {
+    throw new Error('network unavailable');
+  };
+
+  await assert.rejects(
+    OfflinePackageEngine.preCacheAppAssets(),
+    /latest app shell could not be fetched/
+  );
+  assert.equal(await (await cache.match('/')).text(), oldHtml);
   assert.equal(OfflinePackageEngine.getProgressStats().isComplete, false);
 });
 
@@ -418,7 +670,10 @@ test('service worker cleanup only removes older owned cache versions', async () 
     'salah-qada-runtime-v0',
     'salah-qada-runtime-v1',
     'salah-qada-runtime-v2',
+    'salah-qada-offline-install-v1',
+    'salah-qada-offline-install-v2',
     'salah-qada-full-pkg-v1',
+    'salah-qada-full-pkg-staging-v1',
     'salah-qada-feature-cache-v1',
     'other-app-offline-v1',
   ];
@@ -464,6 +719,7 @@ test('service worker cleanup only removes older owned cache versions', async () 
   assert.deepEqual(deleted, [
     'salah-qada-offline-v1',
     'salah-qada-runtime-v0',
+    'salah-qada-offline-install-v1',
   ]);
   assert.equal(claimed, true);
 });
@@ -645,6 +901,53 @@ test('service worker serves the cached shell after a navigation network failure'
   assert.equal(await (await responsePromise).text(), 'offline-shell');
 });
 
+test('service worker does not cache unverified navigation HTML over the installed shell', async () => {
+  const installedShell = '<html>verified-build</html>';
+  const listeners = new Map();
+  const shellCache = createMemoryCache([
+    ['/', new Response(installedShell)],
+  ]);
+  const self = {
+    location: { origin: 'https://qadr.test' },
+    clients: { async claim() {} },
+    addEventListener(name, callback) {
+      listeners.set(name, callback);
+    },
+  };
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'sw.js'),
+    'utf8'
+  );
+  vm.runInNewContext(source, {
+    self,
+    caches: {
+      async open() {
+        return shellCache;
+      },
+    },
+    fetch: async () => new Response('<html>unverified-build</html>'),
+    URL,
+    Response,
+    console: { warn() {}, error() {} },
+  });
+
+  let responsePromise;
+  listeners.get('fetch')({
+    request: {
+      method: 'GET',
+      mode: 'navigate',
+      url: 'https://qadr.test/',
+      headers: new Headers(),
+    },
+    respondWith(promise) {
+      responsePromise = promise;
+    },
+  });
+
+  assert.equal(await (await responsePromise).text(), '<html>unverified-build</html>');
+  assert.equal(await (await shellCache.match('/')).text(), installedShell);
+});
+
 test('service worker bypasses stale cache entries for explicit asset refreshes', async () => {
   const listeners = new Map();
   let cacheLookups = 0;
@@ -696,4 +999,56 @@ test('service worker bypasses stale cache entries for explicit asset refreshes',
 
   assert.equal(await (await responsePromise).text(), 'fresh');
   assert.equal(cacheLookups, 0);
+});
+
+test('service worker serves package-cached images without a network connection', async () => {
+  const listeners = new Map();
+  const self = {
+    location: { origin: 'https://qadr.test' },
+    clients: { async claim() {} },
+    addEventListener(name, callback) {
+      listeners.set(name, callback);
+    },
+  };
+  const cachesMock = {
+    async open(name) {
+      return {
+        async match(request) {
+          if (
+            name === 'salah-qada-full-pkg-v1' &&
+            new URL(request.url).pathname === '/images/male-ruku.jpg'
+          ) {
+            return new Response('cached-prayer-image');
+          }
+          return undefined;
+        },
+        async put() {},
+      };
+    },
+  };
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'sw.js'),
+    'utf8'
+  );
+  vm.runInNewContext(source, {
+    self,
+    caches: cachesMock,
+    fetch: async () => {
+      throw new Error('offline');
+    },
+    URL,
+    Request,
+    Response,
+    console: { warn() {}, error() {} },
+  });
+
+  let responsePromise;
+  listeners.get('fetch')({
+    request: new Request('https://qadr.test/images/male-ruku.jpg'),
+    respondWith(promise) {
+      responsePromise = promise;
+    },
+  });
+
+  assert.equal(await (await responsePromise).text(), 'cached-prayer-image');
 });

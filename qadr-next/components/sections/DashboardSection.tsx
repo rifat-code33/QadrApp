@@ -20,6 +20,7 @@ export default function DashboardSection() {
     isEn,
     waqtLocationSettings,
     isDetectingLocation,
+    prayerTimesError,
     waqtUndoDeadlines,
     switchSection,
     useGpsForPrayerTimes,
@@ -96,6 +97,16 @@ export default function DashboardSection() {
                 <span>📍</span>
                 <span id="locationText">{locLabel}</span>
               </button>
+              {prayerTimesError ? (
+                <span
+                  role="status"
+                  className="text-[11px] font-semibold text-rose-200 bg-rose-500/15 border border-rose-400/35 px-2.5 py-1 rounded-full"
+                >
+                  {isEn
+                    ? 'Fallback times · not verified'
+                    : 'বিকল্প সময় · যাচাই হয়নি'}
+                </span>
+              ) : null}
             </div>
           </div>
 

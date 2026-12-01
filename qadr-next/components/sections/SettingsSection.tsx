@@ -110,8 +110,8 @@ export default function SettingsSection() {
               className="text-xs sm:text-sm text-slate-300 leading-relaxed"
             >
               {isEn
-                ? 'Automatically updates prayer times daily based on sunrise/sunset with offline cached & Dhaka fallback.'
-                : 'প্রতিদিন সূর্যোদয় ও সূর্যাস্ত অনুযায়ী অটোমেটিক ওয়াক্ত আপডেট হবে। অফলাইনে থাকলে সর্বশেষ ক্যাশ বা ঢাকা, বাংলাদেশ সময় ব্যবহৃত হবে।'}
+                ? 'Prayer times use your selected location’s local date. Offline, today’s exact cache is used when available; otherwise clearly marked default fallback times are shown.'
+                : 'নির্বাচিত অবস্থানের স্থানীয় তারিখ অনুযায়ী ওয়াক্ত দেখানো হয়। অফলাইনে আজকের নির্ভুল ক্যাশ না থাকলে স্পষ্টভাবে চিহ্নিত ডিফল্ট বিকল্প সময় দেখানো হবে।'}
             </p>
 
             <div className="space-y-2.5">
@@ -278,8 +278,8 @@ export default function SettingsSection() {
               {prayerTimesError ? (
                 <p role="status" className="text-xs text-rose-300">
                   {isEn
-                    ? 'Prayer times could not be refreshed. The current schedule was kept.'
-                    : 'ওয়াক্তের সময় আপডেট করা যায়নি। বর্তমান সময়সূচি রাখা হয়েছে।'}
+                    ? 'Today’s prayer times could not be verified. Default fallback timings are displayed.'
+                    : 'আজকের ওয়াক্তের সময় যাচাই হয়নি। ডিফল্ট বিকল্প সময় দেখানো হচ্ছে।'}
                 </p>
               ) : null}
             </div>

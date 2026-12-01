@@ -17,7 +17,6 @@ import type {
   QuranReaderPrefs,
   SurahBundle,
   SurahMeta,
-  UiLanguage,
 } from './types';
 import { safeLocalStorageGet, safeLocalStorageSet } from './utils';
 
@@ -89,13 +88,16 @@ export async function setQuranCache<T>(
   key: string,
   data: T
 ): Promise<boolean> {
+  if (!OfflinePackageEngine.isValidQuranRecord(key, data)) return false;
+  const savedToIndexedDB = await OfflinePackageEngine.putQuranRecord(key, data);
+  if (savedToIndexedDB) return true;
+
   const serialized = JSON.stringify(data);
   const savedToLocalStorage =
     serialized !== undefined &&
     safeLocalStorageSet(QURAN_CACHE_PREFIX + key, serialized);
   if (savedToLocalStorage) OfflinePackageEngine.cachedKeySet.add(key);
-  const savedToIndexedDB = await OfflinePackageEngine.putQuranRecord(key, data);
-  return savedToLocalStorage || savedToIndexedDB;
+  return savedToLocalStorage;
 }
 
 export function getQuranCache<T>(key: string): T | null {
@@ -108,15 +110,75 @@ export function getQuranCache<T>(key: string): T | null {
 }
 
 export async function getQuranCacheAsync<T>(key: string): Promise<T | null> {
-  const localHit = getQuranCache<T>(key);
-  if (localHit) return localHit;
   try {
     const idbHit = await OfflinePackageEngine.getQuranRecord<T>(key);
     if (idbHit) return idbHit;
   } catch {
     // Ignore IDB errors
   }
-  return null;
+  return getQuranCache<T>(key);
+}
+
+async function readJsonResponse(response: Response): Promise<unknown> {
+  const body = await response.clone().arrayBuffer();
+  OfflinePackageEngine.recordDownloadedBytes(body.byteLength);
+  return response.json();
+}
+
+function getResponseData(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || !('data' in value)) return null;
+  const data = value.data;
+  return data && typeof data === 'object' && !Array.isArray(data)
+    ? (data as Record<string, unknown>)
+    : null;
+}
+
+function getResponseAyahs(value: unknown): AlquranAyahDto[] {
+  const data = getResponseData(value);
+  return data && Array.isArray(data.ayahs)
+    ? (data.ayahs as AlquranAyahDto[])
+    : [];
+}
+
+function getApiSurahs(value: unknown): AlquranSurahDto[] {
+  if (!value || typeof value !== 'object' || !('data' in value)) return [];
+  return Array.isArray(value.data)
+    ? (value.data as AlquranSurahDto[])
+    : [];
+}
+
+function areAlignedAyahEditions(editions: AlquranAyahDto[][]): boolean {
+  const first = editions[0];
+  if (
+    !first?.length ||
+    editions.some(
+      (edition) => !Array.isArray(edition) || edition.length !== first.length
+    )
+  ) {
+    return false;
+  }
+  return first.every((ayah, index) => {
+    if (
+      !ayah ||
+      typeof ayah !== 'object' ||
+      !Number.isSafeInteger(ayah.numberInSurah) ||
+      ayah.numberInSurah < 1 ||
+      typeof ayah.text !== 'string' ||
+      !ayah.text.trim()
+    ) {
+      return false;
+    }
+    return editions.every((edition) => {
+      const editionAyah = edition[index];
+      if (!editionAyah || typeof editionAyah !== 'object') return false;
+      return (
+        Number.isSafeInteger(editionAyah.numberInSurah) &&
+        editionAyah.numberInSurah === ayah.numberInSurah &&
+        typeof editionAyah.text === 'string' &&
+        Boolean(editionAyah.text.trim())
+      );
+    });
+  });
 }
 
 export function loadQuranReaderPrefs(): QuranReaderPrefs {
@@ -186,70 +248,55 @@ export function saveQuranLastReadStorage(payload: QuranLastRead): void {
 
 export async function fetchVerifiedParaBundle(
   paraNum: number,
-  lang: UiLanguage = 'bn'
+  signal?: AbortSignal
 ): Promise<ParaBundle> {
   const cacheKey = `juz_${paraNum}`;
   const cached = await getQuranCacheAsync<ParaBundle>(cacheKey);
-  const needsEnglishTranslation =
-    lang === 'en' &&
-    cached &&
-    Array.isArray(cached.ayahs) &&
-    cached.ayahs.length > 0 &&
-    !cached.ayahs[0].english;
-
   if (
     cached &&
-    Array.isArray(cached.ayahs) &&
-    cached.ayahs.length > 0 &&
-    !needsEnglishTranslation
+    OfflinePackageEngine.isValidQuranRecord(cacheKey, cached)
   ) {
     return cached;
   }
 
-  if (needsEnglishTranslation && cached) {
-    try {
-      const enResp = await fetch(`${QURAN_API_BASE}/juz/${paraNum}/en.sahih`);
-      if (enResp.ok) {
-        const enJson = await enResp.json();
-        const enAyahs = (enJson?.data?.ayahs || []) as AlquranAyahDto[];
-        const updated: ParaBundle = {
-          ...cached,
-          ayahs: cached.ayahs.map((item, i) => ({
-            ...item,
-            english: enAyahs[i]?.text || '',
-          })),
-        };
-        await setQuranCache(cacheKey, updated);
-        return updated;
-      }
-    } catch {
-      // Return cached data if offline
-    }
-    return cached;
-  }
-
   const [arResp, bnResp, trResp, enResp] = await Promise.all([
-    fetch(`${QURAN_API_BASE}/juz/${paraNum}/quran-uthmani`),
-    fetch(`${QURAN_API_BASE}/juz/${paraNum}/bn.bengali`),
-    fetch(`${QURAN_API_BASE}/juz/${paraNum}/en.transliteration`),
-    fetch(`${QURAN_API_BASE}/juz/${paraNum}/en.sahih`).catch(() => null),
+    fetch(`${QURAN_API_BASE}/juz/${paraNum}/quran-uthmani`, { signal }),
+    fetch(`${QURAN_API_BASE}/juz/${paraNum}/bn.bengali`, { signal }),
+    fetch(`${QURAN_API_BASE}/juz/${paraNum}/en.transliteration`, { signal }),
+    fetch(`${QURAN_API_BASE}/juz/${paraNum}/en.sahih`, { signal }),
   ]);
 
-  if (!arResp.ok || !bnResp.ok || !trResp.ok) {
-    throw new Error('Failed to fetch verified Para data');
+  if (!arResp.ok || !bnResp.ok || !trResp.ok || !enResp.ok) {
+    throw new Error('One or more required Quran Para editions could not be fetched.');
   }
 
   const [arJson, bnJson, trJson, enJson] = await Promise.all([
-    arResp.json(),
-    bnResp.json(),
-    trResp.json(),
-    enResp && enResp.ok ? enResp.json() : Promise.resolve(null),
+    readJsonResponse(arResp),
+    readJsonResponse(bnResp),
+    readJsonResponse(trResp),
+    readJsonResponse(enResp),
   ]);
 
-  const arAyahs = (arJson?.data?.ayahs || []) as AlquranAyahDto[];
-  const bnAyahs = (bnJson?.data?.ayahs || []) as AlquranAyahDto[];
-  const trAyahs = (trJson?.data?.ayahs || []) as AlquranAyahDto[];
-  const enAyahs = (enJson?.data?.ayahs || []) as AlquranAyahDto[];
+  const arAyahs = getResponseAyahs(arJson);
+  const bnAyahs = getResponseAyahs(bnJson);
+  const trAyahs = getResponseAyahs(trJson);
+  const enAyahs = getResponseAyahs(enJson);
+
+  if (
+    !areAlignedAyahEditions([arAyahs, bnAyahs, trAyahs, enAyahs]) ||
+    arAyahs.some(
+      (ayah) =>
+        !Number.isSafeInteger(ayah.surah?.number) ||
+        (ayah.surah?.number ?? 0) < 1 ||
+        (ayah.surah?.number ?? 0) > 114 ||
+        typeof ayah.surah?.name !== 'string' ||
+        !ayah.surah.name.trim() ||
+        typeof ayah.surah.englishName !== 'string' ||
+        !ayah.surah.englishName.trim()
+    )
+  ) {
+    throw new Error('Quran Para editions were incomplete or did not align.');
+  }
 
   const bundle: ParaBundle = {
     para: paraNum,
@@ -271,28 +318,28 @@ export async function fetchVerifiedParaBundle(
     }),
   };
 
-  await setQuranCache(cacheKey, bundle);
+  if (!(await setQuranCache(cacheKey, bundle))) {
+    throw new Error('Quran Para could not be stored for offline use.');
+  }
   return bundle;
 }
 
-export async function fetchSurahMetadataList(): Promise<SurahMeta[]> {
+export async function fetchSurahMetadataList(
+  signal?: AbortSignal
+): Promise<SurahMeta[]> {
   const cachedMeta = await getQuranCacheAsync<unknown>('surah_meta_list');
   if (isValidSurahMetadata(cachedMeta)) {
     return cachedMeta;
   }
 
-  const response = await fetch(`${QURAN_API_BASE}/surah`);
+  const response = await fetch(`${QURAN_API_BASE}/surah`, { signal });
   if (!response.ok) {
     throw new Error('Surah directory could not be loaded.');
   }
 
-  const json: unknown = await response.json();
-  const data =
-    json && typeof json === 'object' && 'data' in json
-      ? json.data
-      : null;
+  const json: unknown = await readJsonResponse(response);
+  const data = getApiSurahs(json);
   if (
-    !Array.isArray(data) ||
     data.length !== 114 ||
     !data.every(isValidApiSurah)
   ) {
@@ -309,79 +356,69 @@ export async function fetchSurahMetadataList(): Promise<SurahMeta[]> {
   if (!isValidSurahMetadata(list)) {
     throw new Error('Surah directory response was incomplete or invalid.');
   }
-  await setQuranCache('surah_meta_list', list);
+  if (!(await setQuranCache('surah_meta_list', list))) {
+    throw new Error('Surah directory could not be stored for offline use.');
+  }
   return list;
 }
 
 export async function fetchVerifiedSurahBundle(
   surahNum: number,
-  lang: UiLanguage = 'bn'
+  signal?: AbortSignal
 ): Promise<SurahBundle> {
   const cacheKey = `surah_${surahNum}`;
   const cached = await getQuranCacheAsync<SurahBundle>(cacheKey);
-  const needsEnglishTranslation =
-    lang === 'en' &&
-    cached &&
-    Array.isArray(cached.ayahs) &&
-    cached.ayahs.length > 0 &&
-    !cached.ayahs[0].english;
-
   if (
     cached &&
-    Array.isArray(cached.ayahs) &&
-    cached.ayahs.length > 0 &&
-    !needsEnglishTranslation
+    OfflinePackageEngine.isValidQuranRecord(cacheKey, cached)
   ) {
     return cached;
   }
 
-  if (needsEnglishTranslation && cached) {
-    try {
-      const enResp = await fetch(
-        `${QURAN_API_BASE}/surah/${surahNum}/en.sahih`
-      );
-      if (enResp.ok) {
-        const enJson = await enResp.json();
-        const enAyahs = (enJson?.data?.ayahs || []) as AlquranAyahDto[];
-        const updated: SurahBundle = {
-          ...cached,
-          ayahs: cached.ayahs.map((item, i) => ({
-            ...item,
-            english: enAyahs[i]?.text || '',
-          })),
-        };
-        await setQuranCache(cacheKey, updated);
-        return updated;
-      }
-    } catch {
-      // Return cached offline
-    }
-    return cached;
-  }
-
   const [arResp, bnResp, trResp, enResp] = await Promise.all([
-    fetch(`${QURAN_API_BASE}/surah/${surahNum}/quran-uthmani`),
-    fetch(`${QURAN_API_BASE}/surah/${surahNum}/bn.bengali`),
-    fetch(`${QURAN_API_BASE}/surah/${surahNum}/en.transliteration`),
-    fetch(`${QURAN_API_BASE}/surah/${surahNum}/en.sahih`).catch(() => null),
+    fetch(`${QURAN_API_BASE}/surah/${surahNum}/quran-uthmani`, { signal }),
+    fetch(`${QURAN_API_BASE}/surah/${surahNum}/bn.bengali`, { signal }),
+    fetch(`${QURAN_API_BASE}/surah/${surahNum}/en.transliteration`, { signal }),
+    fetch(`${QURAN_API_BASE}/surah/${surahNum}/en.sahih`, { signal }),
   ]);
 
-  if (!arResp.ok || !bnResp.ok || !trResp.ok) {
-    throw new Error('Failed to fetch verified Surah data');
+  if (!arResp.ok || !bnResp.ok || !trResp.ok || !enResp.ok) {
+    throw new Error('One or more required Quran Surah editions could not be fetched.');
   }
 
   const [arJson, bnJson, trJson, enJson] = await Promise.all([
-    arResp.json(),
-    bnResp.json(),
-    trResp.json(),
-    enResp && enResp.ok ? enResp.json() : Promise.resolve(null),
+    readJsonResponse(arResp),
+    readJsonResponse(bnResp),
+    readJsonResponse(trResp),
+    readJsonResponse(enResp),
   ]);
 
-  const arData = arJson?.data || {};
-  const arAyahs = (arData.ayahs || []) as AlquranAyahDto[];
-  const bnAyahs = (bnJson?.data?.ayahs || []) as AlquranAyahDto[];
-  const trAyahs = (trJson?.data?.ayahs || []) as AlquranAyahDto[];
-  const enAyahs = (enJson?.data?.ayahs || []) as AlquranAyahDto[];
+  const arData = getResponseData(arJson) || {};
+  const arAyahs = getResponseAyahs(arJson);
+  const bnAyahs = getResponseAyahs(bnJson);
+  const trAyahs = getResponseAyahs(trJson);
+  const enAyahs = getResponseAyahs(enJson);
+  if (
+    !Number.isSafeInteger(arData.number) ||
+    arData.number !== surahNum ||
+    typeof arData.name !== 'string' ||
+    !arData.name.trim() ||
+    typeof arData.englishName !== 'string' ||
+    !arData.englishName.trim() ||
+    !Number.isSafeInteger(arData.numberOfAyahs) ||
+    arData.numberOfAyahs !== arAyahs.length ||
+    (arData.revelationType !== 'Meccan' &&
+      arData.revelationType !== 'Medinan') ||
+    !areAlignedAyahEditions([arAyahs, bnAyahs, trAyahs, enAyahs]) ||
+    arAyahs.some(
+      (ayah) =>
+        !Number.isSafeInteger(ayah.juz) ||
+        (ayah.juz ?? 0) < 1 ||
+        (ayah.juz ?? 0) > 30
+    )
+  ) {
+    throw new Error('Quran Surah editions were incomplete or did not align.');
+  }
 
   const bundle: SurahBundle = {
     number: surahNum,
@@ -401,6 +438,71 @@ export async function fetchVerifiedSurahBundle(
     })),
   };
 
-  await setQuranCache(cacheKey, bundle);
+  if (!(await setQuranCache(cacheKey, bundle))) {
+    throw new Error('Quran Surah could not be stored for offline use.');
+  }
   return bundle;
+}
+
+export async function verifyCompleteQuranPackage(): Promise<boolean> {
+  const metadata = await getQuranCacheAsync<unknown>('surah_meta_list');
+  if (!isValidSurahMetadata(metadata)) {
+    OfflinePackageEngine.quranPackageVerified = false;
+    return false;
+  }
+
+  const expectedAyahs = new Map(
+    metadata.map((surah) => [
+      surah.number,
+      surah.numberOfAyahs,
+    ])
+  );
+  const ayahJuz = new Map<string, number>();
+  for (let surahNumber = 1; surahNumber <= 114; surahNumber++) {
+    const key = `surah_${surahNumber}`;
+    const surah = await getQuranCacheAsync<SurahBundle>(key);
+    if (!surah || !OfflinePackageEngine.isValidQuranRecord(key, surah)) {
+      OfflinePackageEngine.quranPackageVerified = false;
+      return false;
+    }
+    if (surah.ayahs.length !== expectedAyahs.get(surahNumber)) {
+      OfflinePackageEngine.quranPackageVerified = false;
+      return false;
+    }
+    for (const ayah of surah.ayahs) {
+      const ref = `${surahNumber}:${ayah.numberInSurah}`;
+      if (ayahJuz.has(ref)) {
+        OfflinePackageEngine.quranPackageVerified = false;
+        return false;
+      }
+      ayahJuz.set(ref, ayah.juz);
+    }
+  }
+
+  if (
+    [...expectedAyahs.values()].reduce((sum, count) => sum + count, 0) !==
+    ayahJuz.size
+  ) {
+    OfflinePackageEngine.quranPackageVerified = false;
+    return false;
+  }
+
+  for (let paraNumber = 1; paraNumber <= 30; paraNumber++) {
+    const key = `juz_${paraNumber}`;
+    const para = await getQuranCacheAsync<ParaBundle>(key);
+    if (!para || !OfflinePackageEngine.isValidQuranRecord(key, para)) {
+      OfflinePackageEngine.quranPackageVerified = false;
+      return false;
+    }
+    for (const ayah of para.ayahs) {
+      const ref = `${ayah.surahNumber}:${ayah.numberInSurah}`;
+      if (ayahJuz.get(ref) !== paraNumber) {
+        OfflinePackageEngine.quranPackageVerified = false;
+        return false;
+      }
+      ayahJuz.delete(ref);
+    }
+  }
+  OfflinePackageEngine.quranPackageVerified = ayahJuz.size === 0;
+  return OfflinePackageEngine.quranPackageVerified;
 }

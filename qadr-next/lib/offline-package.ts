@@ -3,6 +3,7 @@ import type { OfflineProgressStats } from './types';
 import { safeLocalStorageSet } from './utils';
 
 export const OFFLINE_SHELL_CACHE_NAME = 'salah-qada-offline-v2';
+const INSTALL_ASSET_CACHE_BUCKET = 'salah-qada-full-pkg-staging-v1';
 
 function getNextStaticAssetUrls(html: string): string[] {
   const urls = new Set<string>();
@@ -20,6 +21,33 @@ function getNextStaticAssetUrls(html: string): string[] {
   return [...urls];
 }
 
+function getCssStaticAssetUrls(css: string): string[] {
+  const urls = new Set<string>();
+  const pattern = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
+  for (const match of css.matchAll(pattern)) {
+    try {
+      const url = new URL(match[2], window.location.origin);
+      if (
+        url.origin === window.location.origin &&
+        url.pathname.startsWith('/_next/static/')
+      ) {
+        urls.add(`${url.pathname}${url.search}`);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return [...urls];
+}
+
+function isCssAsset(url: string): boolean {
+  try {
+    return new URL(url, window.location.origin).pathname.endsWith('.css');
+  } catch {
+    return false;
+  }
+}
+
 class OfflinePackageEngineClass {
   readonly DB_NAME = 'salah_qada_offline_db';
   readonly DB_VERSION = 1;
@@ -31,6 +59,17 @@ class OfflinePackageEngineClass {
   cachedKeySet = new Set<string>();
   cachedAssetsCount = 0;
   expectedAssetsCount = 1;
+  downloadedBytes = 0;
+  totalBytesEstimate: number | null = null;
+  persistentStorage: 'pending' | 'granted' | 'not-granted' | 'unsupported' =
+    'pending';
+  storageUsageBytes: number | null = null;
+  storageQuotaBytes: number | null = null;
+  currentTask = '';
+  failedResources = 0;
+  assetsPendingPromotion = false;
+  quranPackageVerified = false;
+  downloadAbortController: AbortController | null = null;
   isRunning = false;
   isPaused = false;
   lastError = '';
@@ -138,11 +177,47 @@ class OfflinePackageEngineClass {
 
   async syncIndexFromStorage(): Promise<void> {
     if (!this.isBrowserSafe()) return;
+    this.cachedKeySet.clear();
+    this.currentTask = '';
+    this.failedResources = 0;
+    this.quranPackageVerified = false;
+    try {
+      const metaRaw = window.localStorage.getItem(this.META_FLAG_KEY);
+      if (metaRaw) {
+        const meta: unknown = JSON.parse(metaRaw);
+        if (
+          meta &&
+          typeof meta === 'object' &&
+          'downloadedBytes' in meta &&
+          typeof meta.downloadedBytes === 'number' &&
+          Number.isFinite(meta.downloadedBytes) &&
+          meta.downloadedBytes >= 0
+        ) {
+          this.downloadedBytes = meta.downloadedBytes;
+        }
+      }
+    } catch {
+      this.downloadedBytes = 0;
+    }
+
     try {
       for (let i = 0; i < window.localStorage.length; i++) {
         const k = window.localStorage.key(i);
         if (k && k.startsWith(QURAN_CACHE_PREFIX)) {
-          this.cachedKeySet.add(k.slice(QURAN_CACHE_PREFIX.length));
+          try {
+            const raw = window.localStorage.getItem(k);
+            if (
+              raw &&
+              this.isValidQuranRecord(
+                k.slice(QURAN_CACHE_PREFIX.length),
+                JSON.parse(raw)
+              )
+            ) {
+              this.cachedKeySet.add(k.slice(QURAN_CACHE_PREFIX.length));
+            }
+          } catch {
+            continue;
+          }
         }
       }
     } catch {
@@ -154,12 +229,22 @@ class OfflinePackageEngineClass {
       await new Promise<void>((resolve) => {
         try {
           const tx = db.transaction(this.STORE_NAME, 'readonly');
-          const req = tx.objectStore(this.STORE_NAME).getAllKeys();
-          req.onsuccess = () => {
-            (req.result || []).forEach((k) => this.cachedKeySet.add(String(k)));
+          const store = tx.objectStore(this.STORE_NAME);
+          const keysRequest = store.getAllKeys();
+          const valuesRequest = store.getAll();
+          tx.oncomplete = () => {
+            const keys = keysRequest.result || [];
+            const values = valuesRequest.result || [];
+            keys.forEach((key, index) => {
+              const normalizedKey = String(key);
+              if (this.isValidQuranRecord(normalizedKey, values[index])) {
+                this.cachedKeySet.add(normalizedKey);
+              }
+            });
             resolve();
           };
-          req.onerror = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
         } catch {
           resolve();
         }
@@ -169,37 +254,172 @@ class OfflinePackageEngineClass {
     if (typeof caches !== 'undefined') {
       try {
         const cache = await caches.open(this.ASSET_CACHE_BUCKET);
-        const shell = await cache.match('/');
-        const cachedStaticAssets = shell
-          ? getNextStaticAssetUrls(await shell.clone().text())
-          : [];
+        const stagedCache = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+        const stagedKeys = await stagedCache.keys();
+        this.assetsPendingPromotion = stagedKeys.length > 0;
         const pageHtml = document.documentElement?.outerHTML || '';
         const pageStaticAssets = getNextStaticAssetUrls(pageHtml);
         const hasCurrentPageAssets = pageStaticAssets.length > 0;
+        const shell = (await stagedCache.match('/')) || (await cache.match('/'));
+        const cachedStaticAssets = shell
+          ? getNextStaticAssetUrls(await shell.clone().text())
+          : [];
         const staticAssets = hasCurrentPageAssets
           ? pageStaticAssets
           : cachedStaticAssets;
-        const shellMatchesPage =
-          !hasCurrentPageAssets ||
-          pageStaticAssets.every((url) => cachedStaticAssets.includes(url));
+        const cssAssets = await Promise.all(
+          staticAssets.filter(isCssAsset).map(async (url) => {
+            const response =
+              (await stagedCache.match(url)) || (await cache.match(url));
+            return response
+              ? getCssStaticAssetUrls(await response.clone().text())
+              : [];
+          })
+        );
         const requiredAssets = [
-          ...new Set([...this.APP_ASSET_URLS, ...staticAssets]),
+          ...new Set([
+            ...this.APP_ASSET_URLS,
+            ...staticAssets,
+            ...cssAssets.flat(),
+          ]),
         ];
         this.expectedAssetsCount = requiredAssets.length;
-        const cachedAssets = await Promise.all(
-          requiredAssets.map((url) =>
-            url === '/' && !shellMatchesPage ? Promise.resolve(undefined) : cache.match(url)
-          )
-        );
+        const cachedAssets = await Promise.all(requiredAssets.map(async (url) => {
+          if (url === '/' && hasCurrentPageAssets) {
+            const hasCurrentAssets = await Promise.all(
+              pageStaticAssets.map(async (asset) =>
+                Boolean(
+                  (await stagedCache.match(asset)) ||
+                    (await cache.match(asset))
+                )
+              )
+            );
+            if (hasCurrentAssets.some((found) => !found)) return undefined;
+          }
+          return (await stagedCache.match(url)) || (await cache.match(url));
+        }));
         this.cachedAssetsCount = cachedAssets.filter(Boolean).length;
       } catch {
         this.expectedAssetsCount = this.APP_ASSET_URLS.length;
         this.cachedAssetsCount = 0;
+        this.assetsPendingPromotion = false;
       }
     } else {
       this.expectedAssetsCount = this.APP_ASSET_URLS.length;
       this.cachedAssetsCount = 0;
+      this.assetsPendingPromotion = false;
     }
+  }
+
+  isValidQuranRecord(key: string, value: unknown): boolean {
+    if (!value || typeof value !== 'object') return false;
+    if (key === 'surah_meta_list') {
+      if (!Array.isArray(value) || value.length !== 114) return false;
+      const numbers = new Set<number>();
+      return value.every((item) => {
+        if (!item || typeof item !== 'object') return false;
+        const meta = item as Record<string, unknown>;
+        if (
+          !Number.isInteger(meta.number) ||
+          Number(meta.number) < 1 ||
+          Number(meta.number) > 114 ||
+          numbers.has(Number(meta.number)) ||
+          typeof meta.name !== 'string' ||
+          !meta.name.trim() ||
+          typeof meta.englishName !== 'string' ||
+          !meta.englishName.trim() ||
+          typeof meta.banglaName !== 'string' ||
+          !meta.banglaName.trim() ||
+          !Number.isInteger(meta.numberOfAyahs) ||
+          Number(meta.numberOfAyahs) < 1
+        ) {
+          return false;
+        }
+        numbers.add(Number(meta.number));
+        return true;
+      });
+    }
+
+    const paraMatch = /^juz_(\d+)$/.exec(key);
+    const surahMatch = /^surah_(\d+)$/.exec(key);
+    const bundle = value as Record<string, unknown>;
+    const ayahs = bundle.ayahs;
+    if (!Array.isArray(ayahs) || ayahs.length === 0) return false;
+
+    if (paraMatch) {
+      if (
+        !Number.isSafeInteger(bundle.para) ||
+        bundle.para !== Number(paraMatch[1])
+      ) {
+        return false;
+      }
+      const refs = new Set<string>();
+      return ayahs.every((ayah) => {
+        if (!ayah || typeof ayah !== 'object') return false;
+        const item = ayah as Record<string, unknown>;
+        const ref = `${item.surahNumber}:${item.numberInSurah}`;
+        if (
+          !Number.isInteger(item.surahNumber) ||
+          Number(item.surahNumber) < 1 ||
+          Number(item.surahNumber) > 114 ||
+          !Number.isInteger(item.numberInSurah) ||
+          Number(item.numberInSurah) < 1 ||
+          refs.has(ref) ||
+          typeof item.surahArabic !== 'string' ||
+          !item.surahArabic.trim() ||
+          typeof item.surahEnglish !== 'string' ||
+          !item.surahEnglish.trim() ||
+          typeof item.surahBangla !== 'string' ||
+          !item.surahBangla.trim() ||
+          !this.hasCompleteTranslations(item)
+        ) {
+          return false;
+        }
+        refs.add(ref);
+        return true;
+      });
+    }
+
+    if (surahMatch) {
+      const surahNumber = Number(surahMatch[1]);
+      if (
+        !Number.isSafeInteger(bundle.number) ||
+        bundle.number !== surahNumber ||
+        !Number.isSafeInteger(bundle.numberOfAyahs) ||
+        bundle.numberOfAyahs !== ayahs.length
+      ) {
+        return false;
+      }
+      return (
+        typeof bundle.arabicName === 'string' &&
+        bundle.arabicName.trim().length > 0 &&
+        typeof bundle.englishName === 'string' &&
+        bundle.englishName.trim().length > 0 &&
+        typeof bundle.banglaName === 'string' &&
+        bundle.banglaName.trim().length > 0 &&
+        ayahs.every((ayah, index) => {
+          if (!ayah || typeof ayah !== 'object') return false;
+          const item = ayah as Record<string, unknown>;
+          return (
+            Number(item.numberInSurah) === index + 1 &&
+            Number.isInteger(item.juz) &&
+            Number(item.juz) >= 1 &&
+            Number(item.juz) <= 30 &&
+            this.hasCompleteTranslations(item)
+          );
+        })
+      );
+    }
+
+    return false;
+  }
+
+  private hasCompleteTranslations(value: Record<string, unknown>): boolean {
+    return ['arabic', 'bangla', 'english', 'transliteration'].every(
+      (field) =>
+        typeof value[field] === 'string' &&
+        (value[field] as string).trim().length > 0
+    );
   }
 
   hasKey(key: string): boolean {
@@ -222,7 +442,12 @@ class OfflinePackageEngineClass {
     const totalAll = totalAssets + totalQuran;
     const doneAll = doneAssets + doneQuran;
     const percent = Math.min(100, Math.round((doneAll / totalAll) * 100));
-    const isComplete = doneAssets >= totalAssets && doneQuran >= totalQuran;
+    const isComplete =
+      doneAssets >= totalAssets &&
+      doneQuran >= totalQuran &&
+      !this.assetsPendingPromotion &&
+      this.quranPackageVerified &&
+      this.failedResources === 0;
 
     return {
       doneAssets,
@@ -231,27 +456,40 @@ class OfflinePackageEngineClass {
       totalQuran,
       percent,
       isComplete,
+      downloadedBytes: this.downloadedBytes,
+      totalBytesEstimate: this.totalBytesEstimate,
+      currentTask: this.currentTask,
+      failedResources: this.failedResources,
+      persistentStorage: this.persistentStorage,
+      storageUsageBytes: this.storageUsageBytes,
+      storageQuotaBytes: this.storageQuotaBytes,
     };
   }
 
   markPackageComplete(): void {
-    safeLocalStorageSet(
-      this.META_FLAG_KEY,
-      JSON.stringify({ completedAt: Date.now() })
-    );
+    safeLocalStorageSet(this.META_FLAG_KEY, JSON.stringify({
+      completedAt: Date.now(),
+      downloadedBytes: this.downloadedBytes,
+    }));
   }
 
-  async preCacheAppAssets(onProgress?: () => void): Promise<void> {
+  async preCacheAppAssets(
+    onProgress?: () => void,
+    signal?: AbortSignal
+  ): Promise<void> {
     this.expectedAssetsCount = this.APP_ASSET_URLS.length;
     this.cachedAssetsCount = 0;
+    this.failedResources = 0;
+    this.assetsPendingPromotion = true;
     if (!this.isBrowserSafe() || typeof caches === 'undefined') {
       throw new Error('Offline storage is not available in this browser.');
     }
 
-    const cache = await caches.open(this.ASSET_CACHE_BUCKET);
+    const cache = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+    this.currentTask = 'Fetching the latest application shell';
     let shellResponse: Response;
     try {
-      shellResponse = await fetch('/', { cache: 'no-store' });
+      shellResponse = await fetch('/', { cache: 'no-store', signal });
     } catch (error) {
       throw new Error(
         'The latest app shell could not be fetched; existing offline files were kept.',
@@ -261,6 +499,9 @@ class OfflinePackageEngineClass {
     if (!shellResponse.ok) {
       throw new Error('The app shell could not be cached.');
     }
+    this.recordDownloadedBytes(
+      (await shellResponse.clone().arrayBuffer()).byteLength
+    );
     await cache.put('/', shellResponse.clone());
     const staticAssets = getNextStaticAssetUrls(
       await shellResponse.clone().text()
@@ -273,59 +514,141 @@ class OfflinePackageEngineClass {
     onProgress?.();
     const failures: string[] = [];
 
-    for (const url of requiredAssets) {
+    for (let index = 0; index < requiredAssets.length; index++) {
+      const url = requiredAssets[index];
       if (this.isPaused) break;
       if (url === '/') continue;
+      this.currentTask = url;
       try {
-        const requestOptions: RequestInit = { cache: 'no-store' };
-        if (url.startsWith('/_next/static/')) {
+        const requestOptions: RequestInit = { cache: 'no-store', signal };
+        if (
+          url.startsWith('/_next/static/') ||
+          url.startsWith('/images/')
+        ) {
           requestOptions.headers = { 'x-qadr-cache-refresh': '1' };
         }
         const response = await fetch(url, requestOptions);
         if (!response.ok) {
           throw new Error(`Asset request failed: ${url}`);
         }
+        const transferred = await response.clone().arrayBuffer();
+        this.recordDownloadedBytes(transferred.byteLength);
         await cache.put(url, response.clone());
+        if (isCssAsset(url)) {
+          for (const cssAsset of getCssStaticAssetUrls(
+            await response.clone().text()
+          )) {
+            if (requiredAssets.includes(cssAsset)) continue;
+            requiredAssets.push(cssAsset);
+            this.expectedAssetsCount += 1;
+          }
+        }
         this.cachedAssetsCount += 1;
       } catch {
         failures.push(url);
+        this.failedResources = failures.length;
       }
       onProgress?.();
     }
 
+    this.currentTask = '';
     if (!this.isPaused && failures.length > 0) {
       throw new Error(
         `Could not save ${failures.length} required app asset${failures.length === 1 ? '' : 's'} offline.`
       );
     }
   }
+
+  async requestPersistentStorage(): Promise<void> {
+    if (
+      typeof navigator === 'undefined' ||
+      !('storage' in navigator) ||
+      !navigator.storage
+    ) {
+      this.persistentStorage = 'unsupported';
+      return;
+    }
+
+    try {
+      this.persistentStorage =
+        typeof navigator.storage.persist === 'function' &&
+        (await navigator.storage.persist())
+          ? 'granted'
+          : 'not-granted';
+      const estimate = await navigator.storage.estimate();
+      this.storageUsageBytes =
+        typeof estimate.usage === 'number' ? estimate.usage : null;
+      this.storageQuotaBytes =
+        typeof estimate.quota === 'number' ? estimate.quota : null;
+    } catch (error) {
+      this.persistentStorage = 'not-granted';
+      console.warn('Persistent browser storage could not be confirmed:', error);
+    }
+  }
+
+  async commitAppAssetStage(): Promise<void> {
+    if (typeof caches === 'undefined') {
+      throw new Error('Offline storage is not available in this browser.');
+    }
+    const staged = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+    const active = await caches.open(this.ASSET_CACHE_BUCKET);
+    const shellCache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
+    const requests = await staged.keys();
+    const shellRequest = requests.find(
+      (request) => new URL(request.url).pathname === '/'
+    );
+    if (!shellRequest) {
+      throw new Error('The staged app shell is missing; existing files were kept.');
+    }
+    for (const request of requests) {
+      if (request === shellRequest) continue;
+      const response = await staged.match(request);
+      if (!response) {
+        throw new Error('A staged app asset is missing; existing files were kept.');
+      }
+      await active.put(request, response.clone());
+      await shellCache.put(request, response);
+    }
+    const shellResponse = await staged.match(shellRequest);
+    if (!shellResponse) {
+      throw new Error('The staged app shell is missing; existing files were kept.');
+    }
+    await active.put('/', shellResponse.clone());
+    await shellCache.put('/', shellResponse);
+    await caches.delete(INSTALL_ASSET_CACHE_BUCKET);
+    this.assetsPendingPromotion = false;
+    this.currentTask = '';
+  }
+
+  recordDownloadedBytes(bytes: number): void {
+    if (!Number.isFinite(bytes) || bytes <= 0) return;
+    this.downloadedBytes += bytes;
+    safeLocalStorageSet(this.META_FLAG_KEY, JSON.stringify({
+      downloadedBytes: this.downloadedBytes,
+    }));
+  }
 }
 
 export const OfflinePackageEngine = new OfflinePackageEngineClass();
 
-export async function refreshOfflineShellCache(): Promise<void> {
+export async function refreshOfflineShellCache(
+  signal?: AbortSignal
+): Promise<void> {
   if (typeof window === 'undefined') return;
   if (typeof caches === 'undefined' || !('serviceWorker' in navigator)) {
     throw new Error('Offline cache support is not available in this browser.');
   }
+  if (navigator.onLine === false) {
+    throw new Error('Connect to the internet before refreshing offline files.');
+  }
   const registration =
     (await navigator.serviceWorker.getRegistration()) ||
     (await navigator.serviceWorker.register('/sw.js'));
-  if (navigator.onLine !== false) {
-    await registration.update();
+  await registration.update();
+  await OfflinePackageEngine.requestPersistentStorage();
+  await OfflinePackageEngine.preCacheAppAssets(undefined, signal);
+  if (OfflinePackageEngine.isPaused) {
+    throw new Error('Offline cache refresh was paused.');
   }
-  const cache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
-  const urlsToCache = ['/', '/manifest.json', '/sw.js', '/images/app-logo.jpg'];
-  const results = await Promise.allSettled(
-    urlsToCache.map(async (url) => {
-      const response = await fetch(url, { cache: 'no-store' });
-      if (!response.ok) {
-        throw new Error(`Offline shell refresh failed: ${url}`);
-      }
-      await cache.put(url, response);
-    })
-  );
-  if (results.some((result) => result.status === 'rejected')) {
-    throw new Error('Some offline shell files could not be refreshed.');
-  }
+  await OfflinePackageEngine.commitAppAssetStage();
 }

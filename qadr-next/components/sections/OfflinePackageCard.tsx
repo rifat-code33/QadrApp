@@ -3,6 +3,12 @@
 import { useQadr } from '@/lib/app-context';
 import { toBanglaDigits } from '@/lib/utils';
 
+function formatBytes(bytes: number, isEn: boolean): string {
+  const megabytes = bytes / (1024 * 1024);
+  const value = megabytes < 10 ? megabytes.toFixed(1) : megabytes.toFixed(0);
+  return isEn ? `${value} MB` : `${toBanglaDigits(value)} মেগাবাইট`;
+}
+
 export default function OfflinePackageCard() {
   const {
     isEn,
@@ -30,12 +36,16 @@ export default function OfflinePackageCard() {
         >
           {offlineStats.isComplete
             ? isEn
-              ? '✅ 100% Offline Ready — All Sections Work Offline'
-              : '✅ ১০০% অফলাইন রেডি — সব সেকশন অফলাইনে চলবে'
+              ? '✅ Offline Package Saved'
+              : '✅ অফলাইন প্যাকেজ সংরক্ষিত'
             : offlineRunning
-              ? isEn
-                ? '⏳ Downloading Offline Package...'
-                : '⏳ অফলাইন প্যাকেজ ডাউনলোড হচ্ছে...'
+              ? offlinePaused
+                ? isEn
+                  ? '⏸ Finishing current request...'
+                  : '⏸ চলমান অনুরোধটি শেষ হচ্ছে...'
+                : isEn
+                  ? '⏳ Downloading Offline Package...'
+                  : '⏳ অফলাইন প্যাকেজ ডাউনলোড হচ্ছে...'
               : offlineError
                 ? isEn
                   ? '⚠️ Network Paused • Retry'
@@ -65,37 +75,41 @@ export default function OfflinePackageCard() {
       <h3 id="offlinePkgTitle" className="text-base font-bold text-white">
         {offlineStats.isComplete
           ? isEn
-            ? '100% Offline Ready — All Sections, Images & Full Quran Saved'
-            : '১০০% অফলাইন রেডি — সব সেকশন, ছবি ও সম্পূর্ণ কুরআন ফোনে সংরক্ষিত আছে'
-          : offlineRunning
+            ? 'App files and the complete Quran are saved on this device'
+            : 'অ্যাপের প্রয়োজনীয় ফাইল ও সম্পূর্ণ কুরআন এই ডিভাইসে সংরক্ষিত আছে'
+          : offlineRunning && offlinePaused
             ? isEn
-              ? 'Saving all app sections, images & 30 Paras / 114 Surahs...'
-              : 'অ্যাপের সব সেকশন, ছবি ও ৩০ পারা / ১১৪ সূরা সংরক্ষণ করা হচ্ছে...'
+              ? 'Finishing the current network request; resume will be available shortly.'
+              : 'চলমান নেটওয়ার্ক অনুরোধটি শেষ হলে পুনরায় চালু করা যাবে।'
+            : offlineRunning
+            ? isEn
+              ? 'Saving app files, images & 30 Paras / 114 Surahs...'
+              : 'অ্যাপ ফাইল, ছবি ও ৩০ পারা / ১১৪ সূরা সংরক্ষণ করা হচ্ছে...'
             : offlinePaused
               ? isEn
                 ? 'Offline Package Download Paused'
                 : 'অফলাইন প্যাকেজ ডাউনলোড বিরতিতে আছে'
               : isEn
-                ? 'Save All Sections, Salah Guide Images & Full Quran (30 Paras + 114 Surahs) Offline'
-                : 'সব সেকশন, নামাজ শিক্ষার ছবি ও সম্পূর্ণ কুরআন (৩০ পারা + ১১৪ সূরা) অফলাইনে সেভ করুন'}
+                ? 'Save app files, Salah guide images & the full Quran (30 Paras + 114 Surahs) offline'
+                : 'অ্যাপ ফাইল, নামাজ শিক্ষার ছবি ও সম্পূর্ণ কুরআন (৩০ পারা + ১১৪ সূরা) অফলাইনে সেভ করুন'}
       </h3>
 
       <p id="offlinePkgSubtitle" className="text-xs text-slate-300">
         {offlineError ||
           (offlineStats.isComplete
             ? isEn
-              ? 'All app sections and the Holy Quran work seamlessly even without internet'
-              : 'এখন ইন্টারনেট বন্ধ থাকলেও অ্যাপের সব সেকশন ও কুরআন শরীফ নিরবচ্ছিন্নভাবে চলবে'
+              ? 'Saved Quran and app files are available offline. Prayer-time updates and other live services still need internet; your personal data is stored separately.'
+              : 'সংরক্ষিত কুরআন ও অ্যাপ ফাইল অফলাইনে পাওয়া যাবে। ওয়াক্তের নতুন সময় ও অন্যান্য লাইভ সেবার জন্য ইন্টারনেট প্রয়োজন; আপনার ব্যক্তিগত ডেটা আলাদাভাবে সংরক্ষিত থাকে।'
             : offlineRunning
               ? isEn
-                ? 'Downloading safely in small batches — progress stays saved automatically'
-                : 'ছোট ব্যাচে নিরাপদভাবে ডাউনলোড হচ্ছে — ব্রাউজার বন্ধ করলেও যতটুকু হয়েছে সেভ থাকবে'
+                ? 'Downloading in small batches. Existing Quran, bookmarks, notes, and app data are kept.'
+                : 'ছোট ব্যাচে ডাউনলোড হচ্ছে। আগের কুরআন, বুকমার্ক, নোট ও অ্যাপ ডেটা অক্ষত থাকবে।'
               : isEn
-                ? 'Download once to use the entire app offline just like a native app'
-                : 'একবার ডাউনলোড করলে পরবর্তীতে ইন্টারনেট ছাড়াই পুরো অ্যাপ নেটিভ অ্যাপের মতো চলবে')}
+                ? 'Download the app shell, required images, and Quran content for offline access.'
+                : 'অফলাইনে ব্যবহারের জন্য অ্যাপ শেল, প্রয়োজনীয় ছবি ও কুরআনের উপাত্ত ডাউনলোড করুন।')}
       </p>
 
-      <div className="flex items-center justify-between text-xs text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-300">
         <span id="offlinePkgDetailCount">
           {isEn
             ? `Assets & Images: ${offlineStats.doneAssets}/${offlineStats.totalAssets} • Quran: ${offlineStats.doneQuran}/${offlineStats.totalQuran}`
@@ -108,6 +122,53 @@ export default function OfflinePackageCard() {
         </strong>
       </div>
 
+      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-[11px] text-slate-400">
+        <span>
+          {isEn
+            ? `${formatBytes(offlineStats.downloadedBytes, true)} transferred`
+            : `${formatBytes(offlineStats.downloadedBytes, false)} ডাউনলোড হয়েছে`}
+        </span>
+        <span>
+          {offlineStats.persistentStorage === 'granted'
+            ? isEn
+              ? 'Persistent storage granted'
+              : 'স্থায়ী স্টোরেজ অনুমোদিত'
+            : offlineStats.persistentStorage === 'not-granted'
+              ? isEn
+                ? 'Browser may clear storage'
+                : 'ব্রাউজার স্টোরেজ মুছে দিতে পারে'
+              : offlineStats.persistentStorage === 'unsupported'
+                ? isEn
+                  ? 'Persistent storage unavailable'
+                  : 'স্থায়ী স্টোরেজ সুবিধা নেই'
+                : isEn
+                  ? 'Storage permission not checked'
+                  : 'স্টোরেজ অনুমতি যাচাই হয়নি'}
+        </span>
+      </div>
+      {offlineStats.storageUsageBytes !== null &&
+      offlineStats.storageQuotaBytes !== null ? (
+        <p className="text-[11px] text-slate-400">
+          {isEn
+            ? `Browser storage estimate: ${formatBytes(offlineStats.storageUsageBytes, true)} used of ${formatBytes(offlineStats.storageQuotaBytes, true)}`
+            : `ব্রাউজার স্টোরেজের আনুমানিক হিসাব: ${formatBytes(offlineStats.storageQuotaBytes, false)}-এর মধ্যে ${formatBytes(offlineStats.storageUsageBytes, false)} ব্যবহৃত`}
+        </p>
+      ) : null}
+
+      {offlineRunning && offlineStats.currentTask ? (
+        <p className="truncate text-[11px] text-slate-400" title={offlineStats.currentTask}>
+          {isEn ? 'Now: ' : 'এখন: '}
+          {offlineStats.currentTask}
+        </p>
+      ) : null}
+      {offlineStats.failedResources > 0 ? (
+        <p className="text-[11px] font-semibold text-amber-200">
+          {isEn
+            ? `${offlineStats.failedResources} resource(s) need retry.`
+            : `${toBanglaDigits(offlineStats.failedResources)}টি উপাদান পুনরায় চেষ্টা করতে হবে।`}
+        </p>
+      ) : null}
+
       <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
         <div
           id="offlinePkgProgressBar"
@@ -118,38 +179,42 @@ export default function OfflinePackageCard() {
 
       {!offlineStats.isComplete ? (
         <div className="flex flex-wrap gap-2 pt-1">
-          {!offlineRunning && offlineStats.percent === 0 ? (
-            <button
-              id="offlinePkgStartBtn"
-              type="button"
-              onClick={() => startFullOfflinePackageDownload(false)}
-              className="btn-bubble px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold"
-            >
-              {isEn
-                ? '⬇️ Download Full App Offline'
-                : '⬇️ সম্পূর্ণ অ্যাপ অফলাইনে ডাউনলোড করুন'}
-            </button>
-          ) : null}
-
           {offlineRunning ? (
             <button
               id="offlinePkgPauseBtn"
               type="button"
+              disabled={offlinePaused}
               onClick={pauseFullOfflinePackageDownload}
-              className="btn-bubble px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold"
+              className="btn-bubble px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold disabled:cursor-wait disabled:opacity-70"
             >
-              {isEn ? '⏸ Pause' : '⏸ বিরতি (Pause)'}
+              {offlinePaused
+                ? isEn
+                  ? '⏳ Finishing...'
+                  : '⏳ শেষ হচ্ছে...'
+                : isEn
+                  ? '⏸ Pause'
+                  : '⏸ বিরতি (Pause)'}
             </button>
           ) : null}
 
-          {!offlineRunning && offlineStats.percent > 0 ? (
+          {!offlineRunning ? (
             <button
-              id="offlinePkgResumeBtn"
+              id={
+                offlineStats.percent > 0
+                  ? 'offlinePkgResumeBtn'
+                  : 'offlinePkgStartBtn'
+              }
               type="button"
-              onClick={() => startFullOfflinePackageDownload(false)}
+              onClick={startFullOfflinePackageDownload}
               className="btn-bubble px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold"
             >
-              {isEn ? '▶ Resume' : '▶ পুনরায় চালু (Resume)'}
+              {offlineStats.percent > 0
+                ? isEn
+                  ? '⬇ Resume Download'
+                  : '⬇ ডাউনলোড পুনরায় চালু করুন'
+                : isEn
+                  ? '⬇ Download for Offline Use'
+                  : '⬇ অফলাইনে ব্যবহারের জন্য ডাউনলোড'}
             </button>
           ) : null}
         </div>

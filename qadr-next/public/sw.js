@@ -1,12 +1,15 @@
 const SHELL_CACHE = 'salah-qada-offline-v2';
 const RUNTIME_CACHE = 'salah-qada-runtime-v1';
 const INSTALL_CACHE = 'salah-qada-offline-install-v2';
+const PACKAGE_ASSET_CACHE = 'salah-qada-full-pkg-v1';
 const APP_SHELL_URLS = ['/', '/manifest.json', '/images/app-logo.jpg'];
 const ACTIVE_CACHE_VERSIONS = {
   offline: 2,
   runtime: 1,
+  'offline-install': 2,
 };
-const OWNED_VERSIONED_CACHE = /^salah-qada-(offline|runtime)-v(\d+)$/;
+const OWNED_VERSIONED_CACHE =
+  /^salah-qada-(offline-install|offline|runtime)-v(\d+)$/;
 
 function getStaticAssetUrls(html) {
   const urls = new Set();
@@ -124,12 +127,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const response = await fetch(request);
-          if (response.ok) {
-            const cache = await caches.open(SHELL_CACHE);
-            await cache.put('/', response.clone());
-          }
-          return response;
+          return await fetch(request);
         } catch {
           try {
             const cache = await caches.open(SHELL_CACHE);
@@ -164,6 +162,36 @@ self.addEventListener('fetch', (event) => {
           await cache.put(request, response.clone());
         }
         return response;
+      })()
+    );
+    return;
+  }
+
+  if (
+    url.pathname.startsWith('/images/') ||
+    url.pathname === '/manifest.json'
+  ) {
+    event.respondWith(
+      (async () => {
+        try {
+          const packageCache = await caches.open(PACKAGE_ASSET_CACHE);
+          const shellCache = await caches.open(SHELL_CACHE);
+          const runtimeCache = await caches.open(RUNTIME_CACHE);
+          const cached =
+            (await packageCache.match(request)) ||
+            (await shellCache.match(request)) ||
+            (await runtimeCache.match(request));
+          if (cached) return cached;
+
+          const response = await fetch(request);
+          if (response.ok) {
+            await runtimeCache.put(request, response.clone());
+          }
+          return response;
+        } catch (error) {
+          console.warn('Offline resource is unavailable:', url.pathname, error);
+          return Response.error();
+        }
       })()
     );
   }

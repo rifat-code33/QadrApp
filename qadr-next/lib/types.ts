@@ -224,4 +224,11 @@ export interface OfflineProgressStats {
   totalQuran: number;
   percent: number;
   isComplete: boolean;
+  downloadedBytes: number;
+  totalBytesEstimate: number | null;
+  currentTask: string;
+  failedResources: number;
+  persistentStorage: 'pending' | 'granted' | 'not-granted' | 'unsupported';
+  storageUsageBytes: number | null;
+  storageQuotaBytes: number | null;
 }

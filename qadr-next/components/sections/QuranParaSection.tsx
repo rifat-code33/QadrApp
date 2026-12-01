@@ -45,7 +45,7 @@ export default function QuranParaSection() {
   useEffect(() => {
     let cancelled = false;
 
-    fetchVerifiedParaBundle(activeParaNumber, appUiLanguage)
+    fetchVerifiedParaBundle(activeParaNumber)
       .then((res) => {
         if (!cancelled) {
           setFetchState({ loadedKey: currentKey, bundle: res, error: false });

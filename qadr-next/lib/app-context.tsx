@@ -38,8 +38,10 @@ import {
   applyTimingsToWaqts,
   fetchDailyPrayerTimes,
   hasPrayerTimesDateChanged,
+  getPrayerTimesLocalDateKey,
   loadWaqtLocationSettings,
   PrayerTimesRequestManager,
+  SAFE_FALLBACK_TIMINGS,
   saveWaqtLocationSettings,
 } from './prayer-times';
 import {
@@ -52,6 +54,7 @@ import {
   fetchSurahMetadataList,
   fetchVerifiedParaBundle,
   fetchVerifiedSurahBundle,
+  verifyCompleteQuranPackage,
   getQuranBookmarks,
   getQuranLastRead,
   getQuranNotesMap,
@@ -195,7 +198,7 @@ interface QadrContextValue {
   exportQadrBackupJson: () => void;
   importQadrBackupJson: (file: File) => void;
   refreshOfflineAppCacheSafely: () => Promise<void>;
-  startFullOfflinePackageDownload: (isAutoLaunch?: boolean) => Promise<void>;
+  startFullOfflinePackageDownload: () => Promise<void>;
   pauseFullOfflinePackageDownload: () => void;
   refreshOfflineStats: () => void;
 }
@@ -280,6 +283,13 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     totalQuran: 145,
     percent: 0,
     isComplete: false,
+    downloadedBytes: 0,
+    totalBytesEstimate: null,
+    currentTask: '',
+    failedResources: 0,
+    persistentStorage: 'pending',
+    storageUsageBytes: null,
+    storageQuotaBytes: null,
   });
   const [offlineRunning, setOfflineRunning] = useState(false);
   const [offlinePaused, setOfflinePaused] = useState(false);
@@ -345,7 +355,14 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const settings = overrideSettings || locSettingsRef.current;
       const lang = overrideLang || langRef.current;
       const currentNow = new Date();
-      const requestKey = `${getDateKey(currentNow)}_${settings.mode}_${settings.cityKey}_${settings.lat}_${settings.lon}_${settings.madhab}`;
+      const currentPrayerDateKey = getPrayerTimesLocalDateKey(
+        settings,
+        currentNow
+      );
+      if (currentPrayerDateKey) {
+        prayerTimesDateKeyRef.current = currentPrayerDateKey;
+      }
+      const requestKey = `${currentPrayerDateKey || 'unknown'}_${settings.mode}_${settings.cityKey}_${settings.lat}_${settings.lon}_${settings.madhab}`;
       if (prayerTimesInFlightKeyRef.current === requestKey) return;
       prayerTimesInFlightKeyRef.current = requestKey;
       const requestManager = prayerTimesRequestManagerRef.current;
@@ -364,7 +381,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       };
 
       try {
-        const { timings, fromCache } = await fetchDailyPrayerTimes(
+        const result = await fetchDailyPrayerTimes(
           settings,
           currentNow,
           signal
@@ -372,62 +389,62 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         if (!requestManager.isCurrent(requestId) || !isSelectedLocation()) {
           return;
         }
-        if (timings) {
-          const updatedWaqts = applyTimingsToWaqts(
-            appStateRef.current.waqts,
-            timings,
-            langRef.current
-          );
-          persistAppState({ ...appStateRef.current, waqts: updatedWaqts });
-          setPrayerTimesError(false);
-          if (showUserToast) {
-            if (!fromCache) SoundEngine.playSuccess();
-            showToast(
-              fromCache
-                ? lang === 'en'
-                  ? '🕌 Saved Prayer Timings Loaded'
-                  : '🕌 সংরক্ষিত ওয়াক্তের সময় ব্যবহার করা হচ্ছে'
-                : lang === 'en'
-                  ? '🕌 Daily Prayer Times Updated'
-                  : '🕌 আজকের ওয়াক্তের সময় আপডেট হয়েছে',
-              fromCache
-                ? lang === 'en'
-                  ? 'Using validated timings for this location'
-                  : 'এই অবস্থানের যাচাইকৃত সংরক্ষিত সময় ব্যবহার হচ্ছে'
-                : lang === 'en'
-                  ? settings.customLabelEn
-                  : settings.customLabelBn
-            );
-          }
-        } else if (showUserToast) {
-          setPrayerTimesError(true);
+        const updatedWaqts = applyTimingsToWaqts(
+          appStateRef.current.waqts,
+          result.timings,
+          langRef.current
+        );
+        persistAppState({ ...appStateRef.current, waqts: updatedWaqts });
+        if (result.localDateKey) {
+          prayerTimesDateKeyRef.current = result.localDateKey;
+        }
+        setPrayerTimesError(result.source === 'fallback');
+        if (showUserToast && result.source === 'fallback') {
           showToast(
+            lang === 'en' ? 'Prayer times are unverified' : 'ওয়াক্তের সময় যাচাই হয়নি',
             lang === 'en'
-              ? 'Could not load updated prayer timings'
-              : 'নামাজের সময় আপডেট করা যায়নি',
-            lang === 'en'
-              ? 'Your currently saved schedule has been kept'
-              : 'আপনার সংরক্ষিত বর্তমান সময়সূচি অপরিবর্তিত রাখা হয়েছে'
+              ? 'Default fallback timings are displayed for safety'
+              : 'নিরাপত্তার জন্য ডিফল্ট বিকল্প সময় দেখানো হচ্ছে'
           );
-        } else {
-          setPrayerTimesError(true);
+        } else if (showUserToast) {
+          if (result.source === 'network') SoundEngine.playSuccess();
+          showToast(
+            result.source === 'cache'
+              ? lang === 'en'
+                ? '🕌 Saved Prayer Timings Loaded'
+                : '🕌 সংরক্ষিত ওয়াক্তের সময় ব্যবহার করা হচ্ছে'
+              : lang === 'en'
+                ? '🕌 Daily Prayer Times Updated'
+                : '🕌 আজকের ওয়াক্তের সময় আপডেট হয়েছে',
+            result.source === 'cache'
+              ? lang === 'en'
+                ? 'Using validated timings for this location and local date'
+                : 'এই অবস্থান ও স্থানীয় তারিখের যাচাইকৃত সময় ব্যবহার হচ্ছে'
+              : lang === 'en'
+                ? settings.customLabelEn
+                : settings.customLabelBn
+          );
         }
       } catch (error) {
         if (
           requestManager.isCurrent(requestId) &&
           isSelectedLocation()
         ) {
+          const fallbackWaqts = applyTimingsToWaqts(
+            appStateRef.current.waqts,
+            SAFE_FALLBACK_TIMINGS,
+            langRef.current
+          );
+          persistAppState({ ...appStateRef.current, waqts: fallbackWaqts });
           setPrayerTimesError(true);
           if (showUserToast) {
             showToast(
-              lang === 'en'
-                ? 'Could not load updated prayer timings'
-                : 'নামাজের সময় আপডেট করা যায়নি',
+              lang === 'en' ? 'Prayer times are unverified' : 'ওয়াক্তের সময় যাচাই হয়নি',
               error instanceof Error
-                ? error.message
+                ? `${error.message}. Default fallback timings are displayed.`
                 : lang === 'en'
-                  ? 'Your currently saved schedule has been kept'
-                  : 'আপনার সংরক্ষিত বর্তমান সময়সূচি অপরিবর্তিত রাখা হয়েছে'
+                  ? 'Default fallback timings are displayed for safety'
+                  : 'নিরাপত্তার জন্য ডিফল্ট বিকল্প সময় দেখানো হচ্ছে'
             );
           }
         }
@@ -447,38 +464,66 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   );
 
   const startFullOfflinePackageDownload = useCallback(
-    async (isAutoLaunch = false) => {
+    async () => {
       if (typeof window === 'undefined' || OfflinePackageEngine.isRunning) {
         return;
       }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         OfflinePackageEngine.lastError =
-          'আপনি বর্তমানে অফলাইনে আছেন — অনলাইন হলে স্বয়ংক্রিয়ভাবে ডাউনলোড শুরু হবে';
+          langRef.current === 'en'
+            ? 'Connect to the internet before downloading the offline package.'
+            : 'অফলাইন প্যাকেজ ডাউনলোড করতে ইন্টারনেটে সংযোগ করুন।';
         refreshOfflineStats();
         return;
       }
 
-      await OfflinePackageEngine.syncIndexFromStorage();
+      const en = langRef.current === 'en';
+      const confirmed = window.confirm(
+        en
+          ? 'Download the app shell, required images, and the complete Quran? This may use significant mobile data and device storage.'
+          : 'অ্যাপ শেল, প্রয়োজনীয় ছবি ও সম্পূর্ণ কুরআন ডাউনলোড করবেন? এতে উল্লেখযোগ্য মোবাইল ডেটা ও ডিভাইস স্টোরেজ ব্যবহার হতে পারে।'
+      );
+      if (!confirmed) return;
 
       OfflinePackageEngine.isRunning = true;
       OfflinePackageEngine.isPaused = false;
       OfflinePackageEngine.lastError = '';
+      const downloadController = new AbortController();
+      OfflinePackageEngine.downloadAbortController = downloadController;
       refreshOfflineStats();
 
-      if (!isAutoLaunch) {
-        SoundEngine.playTap();
-        showToast(
-          '⬇️ সম্পূর্ণ অ্যাপ অফলাইন ডাউনলোড শুরু হয়েছে',
-          'সব সেকশন, ছবি ও কুরআন শরীফ সংরক্ষিত হচ্ছে'
-        );
-      }
+      SoundEngine.playTap();
+      showToast(
+        en ? '⬇️ Offline package download started' : '⬇️ সম্পূর্ণ অ্যাপ অফলাইন ডাউনলোড শুরু হয়েছে',
+        en
+          ? 'Saving the app shell, required images, and Quran content'
+          : 'অ্যাপ শেল, প্রয়োজনীয় ছবি ও কুরআন শরীফ সংরক্ষিত হচ্ছে'
+      );
 
       try {
-        await OfflinePackageEngine.preCacheAppAssets(refreshOfflineStats);
-        if (OfflinePackageEngine.isPaused) return;
+        await OfflinePackageEngine.syncIndexFromStorage();
+        await OfflinePackageEngine.requestPersistentStorage();
+        refreshOfflineStats();
+        if (OfflinePackageEngine.isPaused) {
+          OfflinePackageEngine.isRunning = false;
+          OfflinePackageEngine.downloadAbortController = null;
+          refreshOfflineStats();
+          return;
+        }
+        await OfflinePackageEngine.preCacheAppAssets(
+          refreshOfflineStats,
+          downloadController.signal
+        );
+        if (OfflinePackageEngine.isPaused) {
+          OfflinePackageEngine.isRunning = false;
+          OfflinePackageEngine.currentTask = '';
+          OfflinePackageEngine.downloadAbortController = null;
+          refreshOfflineStats();
+          return;
+        }
 
         if (!OfflinePackageEngine.hasKey('surah_meta_list')) {
-          await fetchSurahMetadataList();
+          await fetchSurahMetadataList(downloadController.signal);
           if (!OfflinePackageEngine.hasKey('surah_meta_list')) {
             throw new Error('Surah directory could not be saved for offline use.');
           }
@@ -493,7 +538,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           if (!OfflinePackageEngine.hasKey(`juz_${p}`)) {
             tasks.push({
               key: `juz_${p}`,
-              load: () => fetchVerifiedParaBundle(p, langRef.current),
+              load: () => fetchVerifiedParaBundle(p, downloadController.signal),
             });
           }
         }
@@ -501,7 +546,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           if (!OfflinePackageEngine.hasKey(`surah_${s}`)) {
             tasks.push({
               key: `surah_${s}`,
-              load: () => fetchVerifiedSurahBundle(s, langRef.current),
+              load: () => fetchVerifiedSurahBundle(s, downloadController.signal),
             });
           }
         }
@@ -511,12 +556,16 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           if (OfflinePackageEngine.isPaused) break;
           if (typeof navigator !== 'undefined' && navigator.onLine === false) {
             throw new Error(
-              'ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে — পুনরায় সংযুক্ত হলে আবার চেষ্টা করুন'
+              en
+                ? 'Internet connection lost. Reconnect and resume the download.'
+                : 'ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে — পুনরায় সংযুক্ত হয়ে ডাউনলোড চালু করুন।'
             );
           }
           const batch = tasks.slice(i, i + BATCH_SIZE);
-          await Promise.all(
+          const results = await Promise.allSettled(
             batch.map(async (task) => {
+              OfflinePackageEngine.currentTask = `Quran content: ${task.key}`;
+              refreshOfflineStats();
               await task.load();
               if (!OfflinePackageEngine.hasKey(task.key)) {
                 throw new Error(
@@ -525,28 +574,81 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
               }
             })
           );
+          const failures = results.filter(
+            (result) => result.status === 'rejected'
+          );
+          if (failures.length > 0 && !OfflinePackageEngine.isPaused) {
+            OfflinePackageEngine.failedResources += failures.length;
+            throw new Error(
+              `${failures.length} Quran resource${failures.length === 1 ? '' : 's'} could not be verified and saved.`
+            );
+          }
+          if (OfflinePackageEngine.isPaused) {
+            OfflinePackageEngine.isRunning = false;
+            OfflinePackageEngine.currentTask = '';
+            OfflinePackageEngine.downloadAbortController = null;
+            refreshOfflineStats();
+            return;
+          }
+          OfflinePackageEngine.currentTask = '';
           refreshOfflineStats();
           await new Promise((r) => setTimeout(r, 120));
         }
 
         if (!OfflinePackageEngine.isPaused) {
+          OfflinePackageEngine.currentTask = 'Verifying all Quran content';
+          refreshOfflineStats();
+          if (!(await verifyCompleteQuranPackage())) {
+            throw new Error(
+              'The Quran package is incomplete or internally inconsistent.'
+            );
+          }
+          if (OfflinePackageEngine.isPaused) {
+            OfflinePackageEngine.isRunning = false;
+            OfflinePackageEngine.currentTask = '';
+            OfflinePackageEngine.downloadAbortController = null;
+            refreshOfflineStats();
+            return;
+          }
+          OfflinePackageEngine.currentTask = 'Verifying and activating offline assets';
+          refreshOfflineStats();
+          await OfflinePackageEngine.commitAppAssetStage();
+          await OfflinePackageEngine.requestPersistentStorage();
           OfflinePackageEngine.isRunning = false;
+          OfflinePackageEngine.downloadAbortController = null;
           refreshOfflineStats();
           if (OfflinePackageEngine.getProgressStats().isComplete) {
             OfflinePackageEngine.markPackageComplete();
             SoundEngine.playSuccess();
             showToast(
-              '✅ ১০০% অফলাইন রেডি!',
-              'অ্যাপের সব সেকশন, ছবি ও সম্পূর্ণ কুরআন অফলাইনে সেভ হয়েছে'
+              en ? '✅ Offline package saved' : '✅ অফলাইন প্যাকেজ সংরক্ষিত',
+              en
+                ? 'The app shell, required images, and complete Quran were saved.'
+                : 'অ্যাপ শেল, প্রয়োজনীয় ছবি ও সম্পূর্ণ কুরআন সংরক্ষিত হয়েছে'
             );
           }
         }
+        if (OfflinePackageEngine.isPaused) {
+          OfflinePackageEngine.isRunning = false;
+          OfflinePackageEngine.currentTask = '';
+          OfflinePackageEngine.downloadAbortController = null;
+          refreshOfflineStats();
+        }
       } catch (err) {
         OfflinePackageEngine.isRunning = false;
+        OfflinePackageEngine.downloadAbortController = null;
+        if (OfflinePackageEngine.isPaused) {
+          OfflinePackageEngine.currentTask = '';
+          OfflinePackageEngine.lastError = '';
+          refreshOfflineStats();
+          return;
+        }
         OfflinePackageEngine.lastError =
           err instanceof Error
             ? err.message
-            : 'নেটওয়ার্ক ত্রুটির কারণে বিরতি হয়েছে — Resume বাটনে চাপ দিন';
+            : en
+              ? 'The download stopped unexpectedly. Resume to try again.'
+              : 'নেটওয়ার্ক ত্রুটির কারণে বিরতি হয়েছে — পুনরায় চালু করে চেষ্টা করুন।';
         refreshOfflineStats();
       }
     },
@@ -555,7 +657,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
   const pauseFullOfflinePackageDownload = useCallback(() => {
     OfflinePackageEngine.isPaused = true;
-    OfflinePackageEngine.isRunning = false;
+    OfflinePackageEngine.downloadAbortController?.abort();
     refreshOfflineStats();
     SoundEngine.playTap();
   }, [refreshOfflineStats]);
@@ -567,18 +669,11 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     const prayerTimesRequestManager = prayerTimesRequestManagerRef.current;
     let disposed = false;
     let timer: ReturnType<typeof setInterval> | null = null;
-    let autoDownloadTimer: ReturnType<typeof setTimeout> | null = null;
 
     const handleOnline = () => {
       setIsOnline(true);
       refreshOfflineStats();
       void refreshDailyPrayerTimesFromApi();
-      if (
-        !OfflinePackageEngine.getProgressStats().isComplete &&
-        !OfflinePackageEngine.isPaused
-      ) {
-        startFullOfflinePackageDownload(true);
-      }
     };
     const handleOffline = () => {
       setIsOnline(false);
@@ -632,7 +727,6 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       }
 
       const todayKey = getDateKey(currentNow);
-      prayerTimesDateKeyRef.current = todayKey;
       if (isValidDateKey(loaded.lastTrackedDateKey)) {
         if (todayKey > loaded.lastTrackedDateKey) {
           loaded = resetWaqtsForNewDay(loaded, todayKey, initialLang);
@@ -666,6 +760,8 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const locSettings = loadWaqtLocationSettings();
       setWaqtLocationSettingsState(locSettings);
       locSettingsRef.current = locSettings;
+      prayerTimesDateKeyRef.current =
+        getPrayerTimesLocalDateKey(locSettings, currentNow) || '';
 
       setQuranReaderPrefsState(loadQuranReaderPrefs());
       setQuranBookmarksState(getQuranBookmarks());
@@ -679,21 +775,26 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
       // 5. Register service worker if present
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
-          console.error('Service worker registration failed:', error);
-        });
+        navigator.serviceWorker
+          .getRegistration('/')
+          .then((registration) =>
+            registration || navigator.serviceWorker.register('/sw.js')
+          )
+          .catch((error: unknown) => {
+            console.error('Service worker registration failed:', error);
+          });
       }
 
       // 6. Sync offline IndexedDB package
       OfflinePackageEngine.syncIndexFromStorage().then(() => {
         if (disposed) return;
-        refreshOfflineStats();
-        const stats = OfflinePackageEngine.getProgressStats();
-        if (!stats.isComplete && navigator.onLine !== false) {
-          autoDownloadTimer = setTimeout(() => {
-            startFullOfflinePackageDownload(true);
-          }, 1400);
-        }
+        void (async () => {
+          const stats = OfflinePackageEngine.getProgressStats();
+          if (stats.doneQuran === stats.totalQuran) {
+            await verifyCompleteQuranPackage();
+          }
+          if (!disposed) refreshOfflineStats();
+        })();
       });
 
       window.addEventListener('online', handleOnline);
@@ -707,10 +808,17 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         setNowMs(tickMs);
 
         const tickDateKey = getDateKey(tickNow);
+        const prayerDateKey = getPrayerTimesLocalDateKey(
+          locSettingsRef.current,
+          tickNow
+        );
         if (
-          hasPrayerTimesDateChanged(prayerTimesDateKeyRef.current, tickNow)
+          hasPrayerTimesDateChanged(
+            prayerTimesDateKeyRef.current,
+            prayerDateKey
+          )
         ) {
-          prayerTimesDateKeyRef.current = tickDateKey;
+          prayerTimesDateKeyRef.current = prayerDateKey || '';
           void refreshDailyPrayerTimesFromApi();
         }
         let current = appStateRef.current;
@@ -753,7 +861,6 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     return () => {
       disposed = true;
       clearTimeout(hydrateTimer);
-      if (autoDownloadTimer) clearTimeout(autoDownloadTimer);
       if (timer) clearInterval(timer);
       prayerTimesRequestManager.cancel();
       window.removeEventListener('online', handleOnline);
@@ -763,7 +870,6 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     persistAppState,
     refreshDailyPrayerTimesFromApi,
     refreshOfflineStats,
-    startFullOfflinePackageDownload,
   ]);
 
   const switchSection = useCallback(
@@ -2096,9 +2202,23 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
   const refreshOfflineAppCacheSafely = useCallback(async () => {
     const en = langRef.current === 'en';
+    if (OfflinePackageEngine.isRunning) {
+      showToast(
+        en ? 'An offline download is already running' : 'অফলাইন ডাউনলোড চলছে',
+        en
+          ? 'Wait for it to finish or pause it before refreshing app files.'
+          : 'অ্যাপ ফাইল রিফ্রেশের আগে ডাউনলোড শেষ বা বিরতি দিন।'
+      );
+      return;
+    }
     SoundEngine.playTap();
+    OfflinePackageEngine.isRunning = true;
+    OfflinePackageEngine.isPaused = false;
+    const refreshController = new AbortController();
+    OfflinePackageEngine.downloadAbortController = refreshController;
+    refreshOfflineStats();
     try {
-      await refreshOfflineShellCache();
+      await refreshOfflineShellCache(refreshController.signal);
       SoundEngine.playSuccess();
       showToast(
         en ? '✅ Offline Cache Refreshed' : '✅ অফলাইন ক্যাশ রিফ্রেশ সম্পন্ন',
@@ -2107,14 +2227,23 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           : 'আপনার সব ডেটা অক্ষত রেখেই অফলাইন ক্যাশ আপডেট করা হয়েছে'
       );
     } catch (error) {
+      if (OfflinePackageEngine.isPaused) {
+        OfflinePackageEngine.currentTask = '';
+        OfflinePackageEngine.lastError = '';
+        return;
+      }
       const message =
         error instanceof Error ? error.message : 'Unknown cache refresh error';
       showToast(
         en ? 'Offline cache refresh failed' : 'অফলাইন ক্যাশ রিফ্রেশ ব্যর্থ',
         message
       );
+    } finally {
+      OfflinePackageEngine.isRunning = false;
+      OfflinePackageEngine.downloadAbortController = null;
+      refreshOfflineStats();
     }
-  }, [showToast]);
+  }, [refreshOfflineStats, showToast]);
 
   const value: QadrContextValue = {
     mounted,

@@ -80,7 +80,7 @@ export default function SurahsSection() {
     if (!activeSurahNumber) return;
     let cancelled = false;
 
-    fetchVerifiedSurahBundle(activeSurahNumber, appUiLanguage)
+    fetchVerifiedSurahBundle(activeSurahNumber)
       .then((res) => {
         if (!cancelled) {
           setFetchState({ loadedKey: currentKey, bundle: res, error: false });
