@@ -669,11 +669,6 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           refreshOfflineStats();
           if (OfflinePackageEngine.getProgressStats().isComplete) {
             OfflinePackageEngine.markPackageComplete();
-            await OfflinePackageEngine.checkpointResource(
-              'package:complete',
-              'Application',
-              'completed'
-            );
             SoundEngine.playSuccess();
             showToast(
               en ? '✅ Offline package saved' : '✅ অফলাইন প্যাকেজ সংরক্ষিত',

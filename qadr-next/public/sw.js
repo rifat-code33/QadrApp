@@ -2,7 +2,12 @@ const SHELL_CACHE = 'salah-qada-offline-v2';
 const RUNTIME_CACHE = 'salah-qada-runtime-v1';
 const INSTALL_CACHE = 'salah-qada-offline-install-v2';
 const PACKAGE_ASSET_CACHE = 'salah-qada-full-pkg-v1';
-const APP_SHELL_URLS = ['/', '/manifest.json', '/images/app-logo.jpg'];
+const APP_SHELL_URLS = [
+  '/',
+  '/manifest.json',
+  '/images/app-logo.jpg',
+  '/images/salah-image-fallback.svg',
+];
 const ACTIVE_CACHE_VERSIONS = {
   offline: 2,
   runtime: 1,
@@ -27,10 +32,23 @@ function getStaticAssetUrls(html) {
   return [...urls];
 }
 
+function isValidImageResponse(response) {
+  return Boolean(
+    response?.ok &&
+      response.headers.get('content-type')?.toLowerCase().startsWith('image/')
+  );
+}
+
 async function fetchFreshIntoCache(cache, url) {
   const response = await fetch(url, { cache: 'no-store' });
   if (!response.ok) {
     throw new Error(`Unable to cache app asset: ${url}`);
+  }
+  if (
+    new URL(url, self.location.origin).pathname.startsWith('/images/') &&
+    !isValidImageResponse(response)
+  ) {
+    throw new Error(`An invalid image response was returned for ${url}`);
   }
   await cache.put(url, response);
 }
@@ -177,14 +195,27 @@ self.addEventListener('fetch', (event) => {
           const packageCache = await caches.open(PACKAGE_ASSET_CACHE);
           const shellCache = await caches.open(SHELL_CACHE);
           const runtimeCache = await caches.open(RUNTIME_CACHE);
-          const cached =
-            (await packageCache.match(request)) ||
-            (await shellCache.match(request)) ||
-            (await runtimeCache.match(request));
-          if (cached) return cached;
+          const cachedResponses = [
+            await packageCache.match(request),
+            await shellCache.match(request),
+            await runtimeCache.match(request),
+          ];
+          for (const cached of cachedResponses) {
+            if (!cached) continue;
+            if (
+              !url.pathname.startsWith('/images/') ||
+              isValidImageResponse(cached)
+            ) {
+              return cached;
+            }
+          }
 
           const response = await fetch(request);
-          if (response.ok) {
+          if (
+            response.ok &&
+            (!url.pathname.startsWith('/images/') ||
+              isValidImageResponse(response))
+          ) {
             await runtimeCache.put(request, response.clone());
           }
           return response;

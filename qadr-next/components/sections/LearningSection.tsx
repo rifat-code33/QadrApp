@@ -9,6 +9,8 @@ import {
 import { SoundEngine } from '@/lib/sound-engine';
 import { getSalahPostureImagePath } from '@/lib/utils';
 
+const FALLBACK_IMAGE_SRC = '/images/salah-image-fallback.svg';
+
 export default function LearningSection() {
   const { isEn } = useQadr();
   const [gender, setGender] = useState<'male' | 'female'>('male');
@@ -120,7 +122,10 @@ export default function LearningSection() {
       >
         {steps.map((item) => {
           const imgSrc = getSalahPostureImagePath(gender, item.key);
-          const isImgBroken = Boolean(failedImages[imgSrc]);
+          const useFallbackImage = Boolean(failedImages[imgSrc]);
+          const imageUnavailable =
+            useFallbackImage && Boolean(failedImages[FALLBACK_IMAGE_SRC]);
+          const imageSrc = useFallbackImage ? FALLBACK_IMAGE_SRC : imgSrc;
           const title = isEn ? item.titleEn : item.titleBn;
           return (
             <div
@@ -132,14 +137,17 @@ export default function LearningSection() {
                   {isEn ? item.stepEn : item.stepBn}
                 </span>
                 <h3 className="text-lg font-bold text-white">{title}</h3>
-                {!isImgBroken ? (
+                {!imageUnavailable ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={imgSrc}
+                    src={imageSrc}
                     alt={title}
                     loading="lazy"
                     onError={() =>
-                      setFailedImages((prev) => ({ ...prev, [imgSrc]: true }))
+                      setFailedImages((prev) => ({
+                        ...prev,
+                        [imageSrc]: true,
+                      }))
                     }
                     className="w-full max-h-47.5 object-cover rounded-xl block brightness-90 mb-3"
                   />

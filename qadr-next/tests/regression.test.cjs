@@ -42,6 +42,7 @@ const {
 const {
   fetchVerifiedParaBundle,
   searchSurahBundle,
+  verifyCompleteQuranPackage,
 } = require('../lib/quran-service.ts');
 const { calculateLocalPrayerTimings } = require('../lib/prayer-calculator.ts');
 const { WAQT_DAILY_CACHE_KEY } = require('../lib/constants.ts');
@@ -82,12 +83,35 @@ function createMemoryCache(initialEntries = []) {
     async put(request, response) {
       entries.set(keyFor(request), response.clone());
     },
+    async delete(request) {
+      return entries.delete(keyFor(request));
+    },
     async keys() {
       return [...entries.keys()].map(
         (key) => new Request(new URL(key, 'https://qadr.test'))
       );
     },
   };
+}
+
+function responseForAsset(url, body) {
+  const pathname = new URL(url, 'https://qadr.test').pathname;
+  const contentType = pathname.endsWith('.jpg')
+    ? 'image/jpeg'
+    : pathname.endsWith('.svg')
+      ? 'image/svg+xml'
+      : pathname.endsWith('.css')
+        ? 'text/css'
+        : pathname.endsWith('.js')
+          ? 'text/javascript'
+          : pathname.endsWith('.json')
+            ? 'application/json'
+            : pathname.endsWith('.woff2')
+              ? 'font/woff2'
+              : 'text/plain';
+  return new Response(body, {
+    headers: { 'content-type': contentType },
+  });
 }
 
 function installOfflineTestGlobals(cache) {
@@ -621,6 +645,371 @@ test('cached Surahs produce offline Para bundles without duplicate network downl
   assert.equal(fetchCount, 0);
 });
 
+test('all local feature images are packaged and the logo bypasses Next image optimization', () => {
+  const expectedImages = [
+    '/images/app-logo.jpg',
+    '/images/salah-image-fallback.svg',
+    ...['male', 'female'].flatMap((gender) =>
+      ['takbir', 'qiyam', 'ruku', 'sajdah', 'tashahhud'].map(
+        (step) => `/images/${gender}-${step}.jpg`
+      )
+    ),
+  ].sort();
+  const packagedImages = OfflinePackageEngine.APP_ASSET_URLS.filter((url) =>
+    url.startsWith('/images/')
+  ).sort();
+
+  assert.deepEqual(packagedImages, expectedImages);
+  for (const imagePath of packagedImages) {
+    assert.equal(
+      fs.existsSync(path.join(__dirname, '..', 'public', imagePath.slice(1))),
+      true,
+      `${imagePath} must exist locally`
+    );
+  }
+  const sidebarSource = fs.readFileSync(
+    path.join(__dirname, '..', 'components', 'SidebarNav.tsx'),
+    'utf8'
+  );
+  assert.match(sidebarSource, /unoptimized/);
+});
+
+test('asset refresh reuses valid active-cache images and assets across deployments', async () => {
+  const html =
+    '<html><head><link href="/_next/static/css/shared.css"></head><body><script src="/_next/static/chunks/shared.js"></script><script src="/_next/static/chunks/new.js"></script></body></html>';
+  const css =
+    '@font-face{font-family:qadr;src:url(/_next/static/media/shared.woff2)}';
+  const activeEntries = [
+    ['/', new Response('<html><body>old-shell</body></html>')],
+    [
+      '/_next/static/css/shared.css',
+      responseForAsset('/shared.css', css),
+    ],
+    [
+      '/_next/static/chunks/shared.js',
+      responseForAsset('/shared.js', 'cached-shared-js'),
+    ],
+    [
+      '/_next/static/media/shared.woff2',
+      responseForAsset('/shared.woff2', 'cached-font'),
+    ],
+    ...OfflinePackageEngine.APP_ASSET_URLS.filter((url) => url !== '/').map(
+      (url) => [
+        url,
+        url === '/images/male-ruku.jpg'
+          ? new Response('<html>cached error</html>', {
+              headers: { 'content-type': 'text/html' },
+            })
+          : responseForAsset(url, `cached:${url}`),
+      ]
+    ),
+  ];
+  const activeCache = createMemoryCache(activeEntries);
+  const cacheBuckets = installOfflineTestGlobals(activeCache);
+  global.document = { documentElement: { outerHTML: html } };
+  OfflinePackageEngine.downloadedBytes = 0;
+  const requestedPaths = [];
+  global.fetch = async (url) => {
+    const pathname = new URL(url, 'https://qadr.test').pathname;
+    requestedPaths.push(pathname);
+    if (pathname === '/') {
+      return new Response(html, {
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    return responseForAsset(pathname, `fresh:${pathname}`);
+  };
+
+  await OfflinePackageEngine.preCacheAppAssets();
+
+  assert.deepEqual(requestedPaths, [
+    '/',
+    '/images/male-ruku.jpg',
+    '/_next/static/chunks/new.js',
+  ]);
+  assert.equal(
+    OfflinePackageEngine.cachedAssetsCount,
+    OfflinePackageEngine.expectedAssetsCount
+  );
+  const staged = cacheBuckets.get('salah-qada-full-pkg-staging-v1');
+  for (const imagePath of OfflinePackageEngine.APP_ASSET_URLS.filter((url) =>
+    url.startsWith('/images/')
+  )) {
+    assert.ok(await staged.match(imagePath), `${imagePath} should be staged`);
+  }
+  assert.equal(
+    await (await staged.match('/_next/static/media/shared.woff2')).text(),
+    'cached-font'
+  );
+
+  await OfflinePackageEngine.commitAppAssetStage();
+  assert.equal(
+    await (
+      await activeCache.match('/_next/static/chunks/shared.js')
+    ).text(),
+    'cached-shared-js'
+  );
+  assert.equal(
+    await (
+      await activeCache.match('/_next/static/chunks/new.js')
+    ).text(),
+    'fresh:/_next/static/chunks/new.js'
+  );
+  assert.equal(
+    (await activeCache.match('/images/male-ruku.jpg')).headers.get(
+      'content-type'
+    ),
+    'image/jpeg'
+  );
+
+  requestedPaths.length = 0;
+  global.fetch = async (url) => {
+    const pathname = new URL(url, 'https://qadr.test').pathname;
+    requestedPaths.push(pathname);
+    if (pathname === '/') {
+      return new Response(html, {
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    throw new Error(`Unexpected repeat asset request: ${pathname}`);
+  };
+  await OfflinePackageEngine.preCacheAppAssets();
+  assert.deepEqual(requestedPaths, ['/']);
+  assert.equal(
+    OfflinePackageEngine.cachedAssetsCount,
+    OfflinePackageEngine.expectedAssetsCount
+  );
+  await OfflinePackageEngine.commitAppAssetStage();
+});
+
+test('verified package progress and manifest survive repeated storage rehydration', async (t) => {
+  installOfflineTestGlobals(createMemoryCache());
+  const originalDbName = OfflinePackageEngine.DB_NAME;
+  OfflinePackageEngine.DB_NAME = `qadr-package-reopen-${Date.now()}`;
+  OfflinePackageEngine.dbPromise = null;
+  const html =
+    '<html><body><script src="/_next/static/chunks/app.js"></script></body></html>';
+  const assetEntries = OfflinePackageEngine.APP_ASSET_URLS.map((url) => [
+    url,
+    url === '/'
+      ? new Response(html, { headers: { 'content-type': 'text/html' } })
+      : responseForAsset(url, `cached:${url}`),
+  ]);
+  const activeCache = createMemoryCache([
+    ...assetEntries,
+    [
+      '/_next/static/chunks/app.js',
+      responseForAsset('/app.js', 'cached-app-js'),
+    ],
+  ]);
+  const cacheBuckets = new Map([
+    [OfflinePackageEngine.ASSET_CACHE_BUCKET, activeCache],
+    [OFFLINE_SHELL_CACHE_NAME, createMemoryCache()],
+  ]);
+  global.caches = {
+    async open(name) {
+      if (!cacheBuckets.has(name)) cacheBuckets.set(name, createMemoryCache());
+      return cacheBuckets.get(name);
+    },
+    async delete(name) {
+      return cacheBuckets.delete(name);
+    },
+  };
+  global.document = { documentElement: { outerHTML: html } };
+  t.after(async () => {
+    const db = await OfflinePackageEngine.openDB();
+    db?.close();
+    OfflinePackageEngine.dbPromise = null;
+    OfflinePackageEngine.DB_NAME = originalDbName;
+    OfflinePackageEngine.cachedKeySet.clear();
+  });
+
+  const metadata = [];
+  const paraAyahs = Array.from({ length: 30 }, () => []);
+  for (let number = 1; number <= 114; number++) {
+    const juz = ((number - 1) % 30) + 1;
+    const names = {
+      arabicName: `سورة ${number}`,
+      englishName: `Surah ${number}`,
+      banglaName: `সূরা ${number}`,
+    };
+    const ayah = {
+      numberInSurah: 1,
+      juz,
+      arabic: `آية ${number}`,
+      bangla: `আয়াত ${number}`,
+      english: `Ayah ${number}`,
+      transliteration: `Ayah ${number}`,
+    };
+    metadata.push({
+      number,
+      name: names.arabicName,
+      englishName: names.englishName,
+      banglaName: names.banglaName,
+      numberOfAyahs: 1,
+      revelationType: 'মাক্কী',
+    });
+    assert.equal(
+      await OfflinePackageEngine.putQuranRecord(`surah_${number}`, {
+        number,
+        ...names,
+        revelationType: 'মাক্কী',
+        numberOfAyahs: 1,
+        ayahs: [ayah],
+      }),
+      true
+    );
+    paraAyahs[juz - 1].push({
+      number,
+      numberInSurah: 1,
+      surahNumber: number,
+      surahArabic: names.arabicName,
+      surahEnglish: names.englishName,
+      surahBangla: names.banglaName,
+      arabic: ayah.arabic,
+      bangla: ayah.bangla,
+      english: ayah.english,
+      transliteration: ayah.transliteration,
+    });
+  }
+  assert.equal(
+    await OfflinePackageEngine.putQuranRecord('surah_meta_list', metadata),
+    true
+  );
+  for (let para = 1; para <= 30; para++) {
+    assert.equal(
+      await OfflinePackageEngine.putQuranRecord(`juz_${para}`, {
+        para,
+        ayahs: paraAyahs[para - 1],
+      }),
+      true
+    );
+  }
+  assert.equal(
+    OfflinePackageEngine.isValidQuranRecord('surah_meta_list', metadata),
+    true
+  );
+  for (let number = 1; number <= 114; number++) {
+    assert.equal(
+      OfflinePackageEngine.isValidQuranRecord(
+        `surah_${number}`,
+        await OfflinePackageEngine.getQuranRecord(`surah_${number}`)
+      ),
+      true
+    );
+  }
+  for (let para = 1; para <= 30; para++) {
+    assert.equal(
+      OfflinePackageEngine.isValidQuranRecord(
+        `juz_${para}`,
+        await OfflinePackageEngine.getQuranRecord(`juz_${para}`)
+      ),
+      true
+    );
+  }
+  await OfflinePackageEngine.checkpointResource(
+    'package:complete',
+    'Application',
+    'completed'
+  );
+
+  for (let reopen = 0; reopen < 2; reopen++) {
+    await OfflinePackageEngine.syncIndexFromStorage();
+    await OfflinePackageEngine.initializeDownloadManifest();
+    assert.equal(await verifyCompleteQuranPackage(), true);
+    const stats = OfflinePackageEngine.getProgressStats();
+    assert.equal(stats.percent, 100);
+    assert.equal(stats.isComplete, true);
+
+    const manifest = await OfflinePackageEngine.getDownloadManifest();
+    assert.equal(manifest.some((record) => record.id === 'package:complete'), false);
+    assert.equal(
+      manifest.every((record) => record.status === 'completed'),
+      true
+    );
+    const db = await OfflinePackageEngine.openDB();
+    db.close();
+    OfflinePackageEngine.dbPromise = null;
+  }
+
+  const requestedPaths = [];
+  global.fetch = async (url) => {
+    const pathname = new URL(url, 'https://qadr.test').pathname;
+    requestedPaths.push(pathname);
+    if (pathname === '/') {
+      return new Response(html, {
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    throw new Error(`Unexpected repeat package asset request: ${pathname}`);
+  };
+  await OfflinePackageEngine.preCacheAppAssets();
+  assert.deepEqual(requestedPaths, ['/']);
+  await OfflinePackageEngine.commitAppAssetStage();
+  await OfflinePackageEngine.syncIndexFromStorage();
+  await OfflinePackageEngine.initializeDownloadManifest();
+  assert.equal(await verifyCompleteQuranPackage(), true);
+  assert.equal(OfflinePackageEngine.getProgressStats().percent, 100);
+  assert.equal(OfflinePackageEngine.getProgressStats().isComplete, true);
+});
+
+test('staged assets resume after an interrupted request without re-downloading completed assets', async () => {
+  const html =
+    '<html><head><link href="/_next/static/css/resume.css"></head><body><script src="/_next/static/chunks/resume.js"></script></body></html>';
+  const cache = createMemoryCache([
+    ['/', new Response('<html><body>previous-shell</body></html>')],
+    [
+      '/_next/static/chunks/resume.js',
+      responseForAsset('/resume.js', 'cached-script'),
+    ],
+    ...OfflinePackageEngine.APP_ASSET_URLS.filter((url) => url !== '/').map(
+      (url) => [url, responseForAsset(url, `cached:${url}`)]
+    ),
+  ]);
+  const cacheBuckets = installOfflineTestGlobals(cache);
+  global.document = { documentElement: { outerHTML: html } };
+  let interrupted = true;
+  const requestedPaths = [];
+  global.fetch = async (url) => {
+    const pathname = new URL(url, 'https://qadr.test').pathname;
+    requestedPaths.push(pathname);
+    if (pathname === '/') {
+      return new Response(html, {
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    if (pathname.endsWith('.css') && interrupted) {
+      return new Response('temporarily unavailable', { status: 503 });
+    }
+    return responseForAsset(pathname, `fresh:${pathname}`);
+  };
+
+  await assert.rejects(
+    OfflinePackageEngine.preCacheAppAssets(),
+    /Could not save 1 required app asset/
+  );
+  const stage = cacheBuckets.get('salah-qada-full-pkg-staging-v1');
+  assert.ok(await stage.match('/'));
+  assert.equal(await (await cache.match('/')).text(), '<html><body>previous-shell</body></html>');
+  assert.deepEqual(requestedPaths, [
+    '/',
+    '/_next/static/css/resume.css',
+    '/_next/static/css/resume.css',
+    '/_next/static/css/resume.css',
+  ]);
+
+  interrupted = false;
+  requestedPaths.length = 0;
+  await OfflinePackageEngine.preCacheAppAssets();
+  assert.deepEqual(requestedPaths, ['/', '/_next/static/css/resume.css']);
+  assert.equal(
+    OfflinePackageEngine.cachedAssetsCount,
+    OfflinePackageEngine.expectedAssetsCount
+  );
+  await OfflinePackageEngine.commitAppAssetStage();
+  assert.equal(await (await cache.match('/')).text(), html);
+});
+
 test('download checkpoints reconcile against actual IndexedDB Quran records', async () => {
   installOfflineTestGlobals(createMemoryCache());
   OfflinePackageEngine.dbPromise = null;
@@ -670,10 +1059,11 @@ test('offline download stages current assets and promotes the shell last', async
     if (pathname === '/') return new Response(currentHtml);
     if (pathname.endsWith('.css')) {
       return new Response(
-        '@font-face{src:url(/_next/static/media/qadr.woff2)}'
+        '@font-face{src:url(/_next/static/media/qadr.woff2)}',
+        { headers: { 'content-type': 'text/css' } }
       );
     }
-    return new Response(`fresh:${pathname}`);
+    return responseForAsset(pathname, `fresh:${pathname}`);
   };
 
   await OfflinePackageEngine.preCacheAppAssets();
@@ -736,7 +1126,7 @@ test('failed current-asset fetch preserves stale bytes but does not count them a
     if (pathname === '/_next/static/css/current.css') {
       return new Response('unavailable', { status: 503 });
     }
-    return new Response(`fresh:${pathname}`);
+    return responseForAsset(pathname, `fresh:${pathname}`);
   };
 
   await assert.rejects(
@@ -878,8 +1268,10 @@ test('service worker stages updates before promoting the active offline shell', 
     caches: cachesMock,
     fetch: async (url) =>
       new URL(url, 'https://qadr.test').pathname === '/'
-        ? new Response(freshShell)
-        : new Response(`fresh:${url}`),
+        ? new Response(freshShell, {
+            headers: { 'content-type': 'text/html' },
+          })
+        : responseForAsset(url, `fresh:${url}`),
     URL,
     Request,
     Response,
@@ -1118,8 +1510,12 @@ test('service worker bypasses stale cache entries for explicit asset refreshes',
   assert.equal(cacheLookups, 0);
 });
 
-test('service worker serves package-cached images without a network connection', async () => {
+test('service worker serves every package image without a network connection', async () => {
   const listeners = new Map();
+  const imagePaths = OfflinePackageEngine.APP_ASSET_URLS.filter((url) =>
+    url.startsWith('/images/')
+  );
+  let networkRequests = 0;
   const self = {
     location: { origin: 'https://qadr.test' },
     clients: { async claim() {} },
@@ -1133,9 +1529,12 @@ test('service worker serves package-cached images without a network connection',
         async match(request) {
           if (
             name === 'salah-qada-full-pkg-v1' &&
-            new URL(request.url).pathname === '/images/male-ruku.jpg'
+            imagePaths.includes(new URL(request.url).pathname)
           ) {
-            return new Response('cached-prayer-image');
+            return responseForAsset(
+              request.url,
+              `cached:${new URL(request.url).pathname}`
+            );
           }
           return undefined;
         },
@@ -1151,6 +1550,7 @@ test('service worker serves package-cached images without a network connection',
     self,
     caches: cachesMock,
     fetch: async () => {
+      networkRequests += 1;
       throw new Error('offline');
     },
     URL,
@@ -1159,13 +1559,18 @@ test('service worker serves package-cached images without a network connection',
     console: { warn() {}, error() {} },
   });
 
-  let responsePromise;
-  listeners.get('fetch')({
-    request: new Request('https://qadr.test/images/male-ruku.jpg'),
-    respondWith(promise) {
-      responsePromise = promise;
-    },
-  });
-
-  assert.equal(await (await responsePromise).text(), 'cached-prayer-image');
+  for (const imagePath of imagePaths) {
+    let responsePromise;
+    listeners.get('fetch')({
+      request: new Request(`https://qadr.test${imagePath}`),
+      respondWith(promise) {
+        responsePromise = promise;
+      },
+    });
+    assert.equal(
+      await (await responsePromise).text(),
+      `cached:${imagePath}`
+    );
+  }
+  assert.equal(networkRequests, 0);
 });

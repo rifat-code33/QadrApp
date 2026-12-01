@@ -1,9 +1,47 @@
 'use client';
 
 import Image from 'next/image';
+import { useState } from 'react';
 import { SECTIONS_META } from '@/lib/constants';
 import { useQadr } from '@/lib/app-context';
 import { toBanglaDigits } from '@/lib/utils';
+
+function AppLogo({ className, size }: { className: string; size: number }) {
+  const [fallbackState, setFallbackState] = useState<
+    'logo' | 'fallback-image' | 'letter'
+  >('logo');
+
+  if (fallbackState === 'letter') {
+    return (
+      <div
+        aria-label="Qadr (ক্বদর) App Logo"
+        className={`${className} flex items-center justify-center bg-emerald-900 text-emerald-100 font-arabic font-bold`}
+      >
+        ق
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={
+        fallbackState === 'logo'
+          ? '/images/app-logo.jpg'
+          : '/images/salah-image-fallback.svg'
+      }
+      width={size}
+      height={size}
+      alt="Qadr (ক্বদর) App Logo"
+      unoptimized
+      onError={() =>
+        setFallbackState((current) =>
+          current === 'logo' ? 'fallback-image' : 'letter'
+        )
+      }
+      className={className}
+    />
+  );
+}
 
 export function DesktopSidebar() {
   const {
@@ -39,11 +77,8 @@ export function DesktopSidebar() {
     <aside className="theme-surface hidden lg:flex lg:flex-col lg:w-72 shrink-0 p-5 border-r border-white/10 bg-black/30 backdrop-blur-xl sticky top-0 h-screen">
       {/* Brand Header */}
       <div className="flex items-center gap-3 pb-5 border-b border-white/10">
-        <Image
-          src="/images/app-logo.jpg"
-          width={44}
-          height={44}
-          alt="Qadr (ক্বদর) App Logo"
+        <AppLogo
+          size={44}
           className="h-11 w-11 rounded-2xl border border-white/15 object-cover"
         />
         <div>
@@ -248,11 +283,8 @@ export function MobileHeader() {
     <header className="theme-surface lg:hidden sticky top-0 z-40 bg-cosmic/85 backdrop-blur-xl border-b border-white/10">
       <div className="flex items-center justify-between gap-2 px-3 py-3 sm:px-4 max-[400px]:flex-wrap">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 max-[400px]:basis-full">
-          <Image
-            src="/images/app-logo.jpg"
-            width={36}
-            height={36}
-            alt="Qadr (ক্বদর) App Logo"
+          <AppLogo
+            size={36}
             className="h-9 w-9 shrink-0 rounded-xl border border-white/15 object-cover"
           />
           <div className="truncate">
