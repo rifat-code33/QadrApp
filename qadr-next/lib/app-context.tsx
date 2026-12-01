@@ -390,11 +390,6 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       }
 
       await OfflinePackageEngine.syncIndexFromStorage();
-      const initialStats = OfflinePackageEngine.getProgressStats();
-      if (initialStats.isComplete) {
-        refreshOfflineStats();
-        return;
-      }
 
       OfflinePackageEngine.isRunning = true;
       OfflinePackageEngine.isPaused = false;

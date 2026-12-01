@@ -170,13 +170,26 @@ class OfflinePackageEngineClass {
       try {
         const cache = await caches.open(this.ASSET_CACHE_BUCKET);
         const shell = await cache.match('/');
-        const staticAssets = shell
+        const cachedStaticAssets = shell
           ? getNextStaticAssetUrls(await shell.clone().text())
           : [];
-        const requiredAssets = [...new Set([...this.APP_ASSET_URLS, ...staticAssets])];
+        const pageHtml = document.documentElement?.outerHTML || '';
+        const pageStaticAssets = getNextStaticAssetUrls(pageHtml);
+        const hasCurrentPageAssets = pageStaticAssets.length > 0;
+        const staticAssets = hasCurrentPageAssets
+          ? pageStaticAssets
+          : cachedStaticAssets;
+        const shellMatchesPage =
+          !hasCurrentPageAssets ||
+          pageStaticAssets.every((url) => cachedStaticAssets.includes(url));
+        const requiredAssets = [
+          ...new Set([...this.APP_ASSET_URLS, ...staticAssets]),
+        ];
         this.expectedAssetsCount = requiredAssets.length;
         const cachedAssets = await Promise.all(
-          requiredAssets.map((url) => cache.match(url))
+          requiredAssets.map((url) =>
+            url === '/' && !shellMatchesPage ? Promise.resolve(undefined) : cache.match(url)
+          )
         );
         this.cachedAssetsCount = cachedAssets.filter(Boolean).length;
       } catch {
@@ -229,20 +242,26 @@ class OfflinePackageEngineClass {
   }
 
   async preCacheAppAssets(onProgress?: () => void): Promise<void> {
+    this.expectedAssetsCount = this.APP_ASSET_URLS.length;
+    this.cachedAssetsCount = 0;
     if (!this.isBrowserSafe() || typeof caches === 'undefined') {
       throw new Error('Offline storage is not available in this browser.');
     }
 
     const cache = await caches.open(this.ASSET_CACHE_BUCKET);
-    const shellResponse =
-      (await cache.match('/')) || (await fetch('/', { cache: 'no-cache' }));
+    let shellResponse: Response;
+    try {
+      shellResponse = await fetch('/', { cache: 'no-store' });
+    } catch (error) {
+      throw new Error(
+        'The latest app shell could not be fetched; existing offline files were kept.',
+        { cause: error }
+      );
+    }
     if (!shellResponse.ok) {
       throw new Error('The app shell could not be cached.');
     }
-    if (!(await cache.match('/'))) {
-      await cache.put('/', shellResponse.clone());
-    }
-
+    await cache.put('/', shellResponse.clone());
     const staticAssets = getNextStaticAssetUrls(
       await shellResponse.clone().text()
     );
@@ -250,19 +269,23 @@ class OfflinePackageEngineClass {
       ...new Set([...this.APP_ASSET_URLS, ...staticAssets]),
     ];
     this.expectedAssetsCount = requiredAssets.length;
-    this.cachedAssetsCount = 0;
+    this.cachedAssetsCount = 1;
+    onProgress?.();
     const failures: string[] = [];
 
     for (const url of requiredAssets) {
       if (this.isPaused) break;
+      if (url === '/') continue;
       try {
-        if (!(await cache.match(url))) {
-          const response = await fetch(url, { cache: 'no-cache' });
-          if (!response.ok && response.type !== 'opaque') {
-            throw new Error(`Asset request failed: ${url}`);
-          }
-          await cache.put(url, response.clone());
+        const requestOptions: RequestInit = { cache: 'no-store' };
+        if (url.startsWith('/_next/static/')) {
+          requestOptions.headers = { 'x-qadr-cache-refresh': '1' };
         }
+        const response = await fetch(url, requestOptions);
+        if (!response.ok) {
+          throw new Error(`Asset request failed: ${url}`);
+        }
+        await cache.put(url, response.clone());
         this.cachedAssetsCount += 1;
       } catch {
         failures.push(url);
@@ -292,8 +315,16 @@ export async function refreshOfflineShellCache(): Promise<void> {
     await registration.update();
   }
   const cache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
-  const urlsToCache = ['/', '/manifest.json', '/sw.js'];
-  const results = await Promise.allSettled(urlsToCache.map((url) => cache.add(url)));
+  const urlsToCache = ['/', '/manifest.json', '/sw.js', '/images/app-logo.jpg'];
+  const results = await Promise.allSettled(
+    urlsToCache.map(async (url) => {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`Offline shell refresh failed: ${url}`);
+      }
+      await cache.put(url, response);
+    })
+  );
   if (results.some((result) => result.status === 'rejected')) {
     throw new Error('Some offline shell files could not be refreshed.');
   }
