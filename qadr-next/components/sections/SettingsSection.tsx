@@ -140,15 +140,26 @@ export default function SettingsSection() {
                   className="block text-xs font-bold text-slate-300 mb-1.5"
                 >
                   {isEn
-                    ? 'Or choose a city manually:'
-                    : 'অথবা ম্যানুয়াল শহর নির্বাচন করুন:'}
+                    ? waqtLocationSettings.mode === 'gps'
+                      ? 'GPS is active. Or choose a city manually:'
+                      : 'Or choose a city manually:'
+                    : waqtLocationSettings.mode === 'gps'
+                      ? 'GPS লোকেশন সক্রিয়। অথবা ম্যানুয়াল শহর নির্বাচন করুন:'
+                      : 'অথবা ম্যানুয়াল শহর নির্বাচন করুন:'}
                 </label>
                 <select
                   id="settingsCitySelect"
-                  value={waqtLocationSettings.cityKey || 'dhaka'}
+                  value={
+                    waqtLocationSettings.mode === 'gps'
+                      ? 'gps'
+                      : waqtLocationSettings.cityKey || 'dhaka'
+                  }
                   onChange={(e) => selectManualWaqtCity(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-emerald-400"
                 >
+                  <option value="gps" disabled>
+                    {isEn ? 'GPS Location Active' : 'GPS লোকেশন সক্রিয়'}
+                  </option>
                   <option value="dhaka">
                     ঢাকা, বাংলাদেশ (Dhaka - Default)
                   </option>
