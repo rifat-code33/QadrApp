@@ -32,12 +32,18 @@ const {
   runAutoQadaTransitions,
 } = require('../lib/qada-helpers.ts');
 const {
+  fetchDailyPrayerTimes,
+  hasPrayerTimesDateChanged,
+  PrayerTimesRequestManager,
+} = require('../lib/prayer-times.ts');
+const { WAQT_DAILY_CACHE_KEY } = require('../lib/constants.ts');
+const {
   OFFLINE_SHELL_CACHE_NAME,
   OfflinePackageEngine,
 } = require('../lib/offline-package.ts');
 
 const originalGlobals = new Map(
-  ['window', 'document', 'caches', 'fetch'].map((key) => [
+  ['window', 'document', 'caches', 'fetch', 'navigator'].map((key) => [
     key,
     Object.getOwnPropertyDescriptor(global, key),
   ])
@@ -184,6 +190,152 @@ test('backup parser accepts valid export and rejects malformed or duplicate Qada
   };
   duplicateQada.appState.qadaList = [entry, { ...entry }];
   assert.throws(() => parseQadrBackupJson(JSON.stringify(duplicateQada)));
+});
+
+test('prayer date rollover uses the local calendar date in both directions', () => {
+  const beforeMidnight = new Date(2026, 11, 1, 23, 59, 59);
+  const afterMidnight = new Date(2026, 11, 2, 0, 0, 1);
+  const sameDateLater = new Date(2026, 11, 1, 23, 59, 59);
+
+  assert.equal(
+    hasPrayerTimesDateChanged('2026-12-01', sameDateLater),
+    false
+  );
+  assert.equal(
+    hasPrayerTimesDateChanged('2026-12-01', afterMidnight),
+    true
+  );
+  assert.equal(
+    hasPrayerTimesDateChanged('2026-12-02', beforeMidnight),
+    true
+  );
+});
+
+test('prayer-time lookup never reuses a previous local date cache', async () => {
+  const staleTimings = {
+    Fajr: '04:00',
+    Sunrise: '05:00',
+    Dhuhr: '11:00',
+    Asr: '14:00',
+    Maghrib: '17:00',
+    Isha: '18:00',
+  };
+  global.window = {
+    location: { origin: 'https://qadr.test' },
+    localStorage: {
+      getItem() {
+        return JSON.stringify({
+          signature: '2026-12-01_23.8103_90.4125_1',
+          timings: staleTimings,
+          updatedAt: Date.now(),
+        });
+      },
+      setItem() {},
+    },
+  };
+  Object.defineProperty(global, 'navigator', {
+    configurable: true,
+    value: { onLine: false },
+  });
+
+  const result = await fetchDailyPrayerTimes(
+    DEFAULT_WAQT_LOCATION_SETTINGS,
+    new Date(2026, 11, 2, 0, 1)
+  );
+
+  assert.equal(result.timings, null);
+});
+
+test('only the latest location request can publish prayer times', async () => {
+  const storage = new Map();
+  global.window = {
+    location: { origin: 'https://qadr.test' },
+    localStorage: {
+      getItem(key) {
+        return storage.get(key) ?? null;
+      },
+      setItem(key, value) {
+        storage.set(key, value);
+      },
+    },
+  };
+  Object.defineProperty(global, 'navigator', {
+    configurable: true,
+    value: { onLine: true },
+  });
+
+  const pending = new Map();
+  global.fetch = (url, options) =>
+    new Promise((resolve) => {
+      const location = new URL(url).searchParams.get('latitude');
+      pending.set(location, { resolve, signal: options.signal, url });
+    });
+
+  const manager = new PrayerTimesRequestManager();
+  const firstLocation = {
+    ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    lat: 10,
+    lon: 20,
+  };
+  const latestLocation = {
+    ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    lat: 30,
+    lon: 40,
+  };
+  const displayed = [];
+  const runRequest = async (settings) => {
+    const { requestId, signal } = manager.begin();
+    const response = await fetchDailyPrayerTimes(
+      settings,
+      new Date(2026, 11, 2, 0, 1),
+      signal
+    );
+    if (manager.isCurrent(requestId) && response.timings) {
+      displayed.push(response.timings.Fajr);
+    }
+    manager.finish(requestId);
+  };
+
+  const firstRequest = runRequest(firstLocation);
+  const latestRequest = runRequest(latestLocation);
+  assert.equal(pending.get('10.0000').signal.aborted, true);
+  const latestUrl = new URL(pending.get('30.0000').url);
+  assert.equal(latestUrl.pathname.includes('/02-12-2026'), true);
+  assert.equal(latestUrl.searchParams.get('latitude'), '30.0000');
+  assert.equal(latestUrl.searchParams.get('longitude'), '40.0000');
+  assert.equal(latestUrl.searchParams.get('school'), '1');
+
+  const latestTimings = {
+    Fajr: '05:30',
+    Sunrise: '06:45',
+    Dhuhr: '12:10',
+    Asr: '15:40',
+    Maghrib: '18:00',
+    Isha: '19:20',
+  };
+  pending.get('30.0000').resolve(
+    new Response(JSON.stringify({ data: { timings: latestTimings } }))
+  );
+  await latestRequest;
+
+  pending.get('10.0000').resolve(
+    new Response(
+      JSON.stringify({
+        data: {
+          timings: {
+            ...latestTimings,
+            Fajr: '04:00',
+          },
+        },
+      })
+    )
+  );
+  await firstRequest;
+
+  assert.deepEqual(displayed, ['05:30']);
+  const savedCache = JSON.parse(storage.get(WAQT_DAILY_CACHE_KEY));
+  assert.equal(savedCache.signature.startsWith('2026-12-02_'), true);
+  assert.equal(savedCache.signature.includes('_30.0000_40.0000_'), true);
 });
 
 test('offline download refreshes the shell and all assets from the current response', async () => {

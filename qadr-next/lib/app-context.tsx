@@ -37,7 +37,9 @@ import {
 import {
   applyTimingsToWaqts,
   fetchDailyPrayerTimes,
+  hasPrayerTimesDateChanged,
   loadWaqtLocationSettings,
+  PrayerTimesRequestManager,
   saveWaqtLocationSettings,
 } from './prayer-times';
 import {
@@ -103,6 +105,8 @@ interface QadrContextValue {
   soundPreset: SoundPreset;
   waqtLocationSettings: WaqtLocationSettings;
   isDetectingLocation: boolean;
+  isRefreshingPrayerTimes: boolean;
+  prayerTimesError: boolean;
   quranReaderPrefs: QuranReaderPrefs;
   quranBookmarks: QuranBookmark[];
   quranNotes: Record<string, QuranNote>;
@@ -233,6 +237,8 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   const [waqtLocationSettings, setWaqtLocationSettingsState] =
     useState<WaqtLocationSettings>(DEFAULT_WAQT_LOCATION_SETTINGS);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+  const [isRefreshingPrayerTimes, setIsRefreshingPrayerTimes] = useState(false);
+  const [prayerTimesError, setPrayerTimesError] = useState(false);
   const [quranReaderPrefs, setQuranReaderPrefsState] =
     useState<QuranReaderPrefs>(DEFAULT_QURAN_READER_PREFS);
   const [quranBookmarks, setQuranBookmarksState] = useState<QuranBookmark[]>(
@@ -283,6 +289,12 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   const appStateRef = useRef(appState);
   const langRef = useRef(appUiLanguage);
   const locSettingsRef = useRef(waqtLocationSettings);
+  const prayerTimesDateKeyRef = useRef('');
+  const prayerTimesInFlightKeyRef = useRef<string | null>(null);
+  const locationSelectionIdRef = useRef(0);
+  const prayerTimesRequestManagerRef = useRef(
+    new PrayerTimesRequestManager()
+  );
 
   useEffect(() => {
     appStateRef.current = appState;
@@ -333,45 +345,102 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const settings = overrideSettings || locSettingsRef.current;
       const lang = overrideLang || langRef.current;
       const currentNow = new Date();
-      const { timings, fromCache } = await fetchDailyPrayerTimes(
-        settings,
-        currentNow
-      );
-      if (timings) {
-        const updatedWaqts = applyTimingsToWaqts(
-          appStateRef.current.waqts,
-          timings,
-          lang
+      const requestKey = `${getDateKey(currentNow)}_${settings.mode}_${settings.cityKey}_${settings.lat}_${settings.lon}_${settings.madhab}`;
+      if (prayerTimesInFlightKeyRef.current === requestKey) return;
+      prayerTimesInFlightKeyRef.current = requestKey;
+      const requestManager = prayerTimesRequestManagerRef.current;
+      const { requestId, signal } = requestManager.begin();
+      setIsRefreshingPrayerTimes(true);
+      setPrayerTimesError(false);
+      const isSelectedLocation = () => {
+        const selected = locSettingsRef.current;
+        return (
+          settings.mode === selected.mode &&
+          settings.cityKey === selected.cityKey &&
+          settings.lat === selected.lat &&
+          settings.lon === selected.lon &&
+          settings.madhab === selected.madhab
         );
-        persistAppState({ ...appStateRef.current, waqts: updatedWaqts });
-        if (showUserToast) {
-          if (!fromCache) SoundEngine.playSuccess();
-          showToast(
-            fromCache
-              ? lang === 'en'
-                ? '🕌 Saved Prayer Timings Loaded'
-                : '🕌 সংরক্ষিত ওয়াক্তের সময় ব্যবহার করা হচ্ছে'
-              : lang === 'en'
-                ? '🕌 Daily Prayer Times Updated'
-                : '🕌 আজকের ওয়াক্তের সময় আপডেট হয়েছে',
-            fromCache
-              ? lang === 'en'
-                ? 'Using validated timings for this location'
-                : 'এই অবস্থানের যাচাইকৃত সংরক্ষিত সময় ব্যবহার হচ্ছে'
-              : lang === 'en'
-                ? settings.customLabelEn
-                : settings.customLabelBn
-          );
+      };
+
+      try {
+        const { timings, fromCache } = await fetchDailyPrayerTimes(
+          settings,
+          currentNow,
+          signal
+        );
+        if (!requestManager.isCurrent(requestId) || !isSelectedLocation()) {
+          return;
         }
-      } else if (showUserToast) {
-        showToast(
-          lang === 'en'
-            ? 'Could not load updated prayer timings'
-            : 'নামাজের সময় আপডেট করা যায়নি',
-          lang === 'en'
-            ? 'Your currently saved schedule has been kept'
-            : 'আপনার সংরক্ষিত বর্তমান সময়সূচি অপরিবর্তিত রাখা হয়েছে'
-        );
+        if (timings) {
+          const updatedWaqts = applyTimingsToWaqts(
+            appStateRef.current.waqts,
+            timings,
+            langRef.current
+          );
+          persistAppState({ ...appStateRef.current, waqts: updatedWaqts });
+          setPrayerTimesError(false);
+          if (showUserToast) {
+            if (!fromCache) SoundEngine.playSuccess();
+            showToast(
+              fromCache
+                ? lang === 'en'
+                  ? '🕌 Saved Prayer Timings Loaded'
+                  : '🕌 সংরক্ষিত ওয়াক্তের সময় ব্যবহার করা হচ্ছে'
+                : lang === 'en'
+                  ? '🕌 Daily Prayer Times Updated'
+                  : '🕌 আজকের ওয়াক্তের সময় আপডেট হয়েছে',
+              fromCache
+                ? lang === 'en'
+                  ? 'Using validated timings for this location'
+                  : 'এই অবস্থানের যাচাইকৃত সংরক্ষিত সময় ব্যবহার হচ্ছে'
+                : lang === 'en'
+                  ? settings.customLabelEn
+                  : settings.customLabelBn
+            );
+          }
+        } else if (showUserToast) {
+          setPrayerTimesError(true);
+          showToast(
+            lang === 'en'
+              ? 'Could not load updated prayer timings'
+              : 'নামাজের সময় আপডেট করা যায়নি',
+            lang === 'en'
+              ? 'Your currently saved schedule has been kept'
+              : 'আপনার সংরক্ষিত বর্তমান সময়সূচি অপরিবর্তিত রাখা হয়েছে'
+          );
+        } else {
+          setPrayerTimesError(true);
+        }
+      } catch (error) {
+        if (
+          requestManager.isCurrent(requestId) &&
+          isSelectedLocation()
+        ) {
+          setPrayerTimesError(true);
+          if (showUserToast) {
+            showToast(
+              lang === 'en'
+                ? 'Could not load updated prayer timings'
+                : 'নামাজের সময় আপডেট করা যায়নি',
+              error instanceof Error
+                ? error.message
+                : lang === 'en'
+                  ? 'Your currently saved schedule has been kept'
+                  : 'আপনার সংরক্ষিত বর্তমান সময়সূচি অপরিবর্তিত রাখা হয়েছে'
+            );
+          }
+        }
+      } finally {
+        requestManager.finish(requestId);
+        if (
+          requestManager.isCurrent(requestId)
+        ) {
+          setIsRefreshingPrayerTimes(false);
+          if (prayerTimesInFlightKeyRef.current === requestKey) {
+            prayerTimesInFlightKeyRef.current = null;
+          }
+        }
       }
     },
     [persistAppState, showToast]
@@ -495,6 +564,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const prayerTimesRequestManager = prayerTimesRequestManagerRef.current;
     let disposed = false;
     let timer: ReturnType<typeof setInterval> | null = null;
     let autoDownloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -502,6 +572,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     const handleOnline = () => {
       setIsOnline(true);
       refreshOfflineStats();
+      void refreshDailyPrayerTimesFromApi();
       if (
         !OfflinePackageEngine.getProgressStats().isComplete &&
         !OfflinePackageEngine.isPaused
@@ -561,6 +632,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       }
 
       const todayKey = getDateKey(currentNow);
+      prayerTimesDateKeyRef.current = todayKey;
       if (isValidDateKey(loaded.lastTrackedDateKey)) {
         if (todayKey > loaded.lastTrackedDateKey) {
           loaded = resetWaqtsForNewDay(loaded, todayKey, initialLang);
@@ -603,7 +675,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       setMounted(true);
 
       // 4. Refresh daily prayer times
-      refreshDailyPrayerTimesFromApi(false, locSettings, initialLang);
+      void refreshDailyPrayerTimesFromApi(false, locSettings, initialLang);
 
       // 5. Register service worker if present
       if ('serviceWorker' in navigator) {
@@ -635,6 +707,12 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         setNowMs(tickMs);
 
         const tickDateKey = getDateKey(tickNow);
+        if (
+          hasPrayerTimesDateChanged(prayerTimesDateKeyRef.current, tickNow)
+        ) {
+          prayerTimesDateKeyRef.current = tickDateKey;
+          void refreshDailyPrayerTimesFromApi();
+        }
         let current = appStateRef.current;
         if (
           isValidDateKey(current.lastTrackedDateKey) &&
@@ -677,6 +755,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(hydrateTimer);
       if (autoDownloadTimer) clearTimeout(autoDownloadTimer);
       if (timer) clearInterval(timer);
+      prayerTimesRequestManager.cancel();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
@@ -1459,7 +1538,9 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   // Location & Prayer Times actions
   const useGpsForPrayerTimes = useCallback(() => {
     const en = langRef.current === 'en';
+    const selectionId = ++locationSelectionIdRef.current;
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setIsDetectingLocation(false);
       const fallback: WaqtLocationSettings = {
         ...locSettingsRef.current,
         mode: 'city',
@@ -1479,6 +1560,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     setIsDetectingLocation(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (selectionId !== locationSelectionIdRef.current) return;
         setIsDetectingLocation(false);
         const lat = Number(pos.coords.latitude.toFixed(4));
         const lon = Number(pos.coords.longitude.toFixed(4));
@@ -1496,6 +1578,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         refreshDailyPrayerTimesFromApi(true, next);
       },
       () => {
+        if (selectionId !== locationSelectionIdRef.current) return;
         setIsDetectingLocation(false);
         const fallback: WaqtLocationSettings = {
           ...locSettingsRef.current,
@@ -1535,6 +1618,8 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         customLabelBn: city.labelBn,
         customLabelEn: city.labelEn,
       };
+      locationSelectionIdRef.current += 1;
+      setIsDetectingLocation(false);
       setWaqtLocationSettingsState(next);
       locSettingsRef.current = next;
       saveWaqtLocationSettings(next);
@@ -1549,6 +1634,8 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
         ...locSettingsRef.current,
         madhab: madhab === 'shafii' ? 'shafii' : 'hanafi',
       };
+      locationSelectionIdRef.current += 1;
+      setIsDetectingLocation(false);
       setWaqtLocationSettingsState(next);
       locSettingsRef.current = next;
       saveWaqtLocationSettings(next);
@@ -1818,6 +1905,10 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           const nextLoc = parsed.waqtLocationSettings
             ? { ...locSettingsRef.current, ...parsed.waqtLocationSettings }
             : null;
+          if (nextLoc) {
+            locationSelectionIdRef.current += 1;
+            setIsDetectingLocation(false);
+          }
           let nextState: AppState | null = null;
           if (parsed.appState) {
             const cur = appStateRef.current;
@@ -2038,6 +2129,8 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     soundPreset,
     waqtLocationSettings,
     isDetectingLocation,
+    isRefreshingPrayerTimes,
+    prayerTimesError,
     quranReaderPrefs,
     quranBookmarks,
     quranNotes,

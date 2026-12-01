@@ -7,7 +7,6 @@ import type { UiLanguage, WaqtItem, WaqtLocationSettings } from './types';
 import {
   format24To12Display,
   getDateKey,
-  isValidDateKey,
   parseApiTimeHHMM,
   safeLocalStorageGet,
   safeLocalStorageSet,
@@ -40,6 +39,46 @@ export interface AladhanTimings {
   Asr?: string;
   Maghrib?: string;
   Isha?: string;
+}
+
+export class PrayerTimesRequestManager {
+  private requestId = 0;
+  private activeController: AbortController | null = null;
+
+  begin(): { requestId: number; signal?: AbortSignal } {
+    this.activeController?.abort();
+    this.requestId += 1;
+    this.activeController =
+      typeof AbortController === 'undefined' ? null : new AbortController();
+    return {
+      requestId: this.requestId,
+      signal: this.activeController?.signal,
+    };
+  }
+
+  isCurrent(requestId: number): boolean {
+    return (
+      requestId === this.requestId &&
+      this.activeController?.signal.aborted !== true
+    );
+  }
+
+  finish(requestId: number): void {
+    if (requestId === this.requestId) this.activeController = null;
+  }
+
+  cancel(): void {
+    this.requestId += 1;
+    this.activeController?.abort();
+    this.activeController = null;
+  }
+}
+
+export function hasPrayerTimesDateChanged(
+  previousDateKey: string,
+  now: Date
+): boolean {
+  return getDateKey(now) !== previousDateKey;
 }
 
 export function loadWaqtLocationSettings(): WaqtLocationSettings {
@@ -108,7 +147,8 @@ export function applyTimingsToWaqts(
 
 export async function fetchDailyPrayerTimes(
   settings: WaqtLocationSettings,
-  now: Date
+  now: Date,
+  signal?: AbortSignal
 ): Promise<{ timings: AladhanTimings | null; fromCache: boolean }> {
   const todayKey = getDateKey(now);
   const schoolParam = settings.madhab === 'shafii' ? 0 : 1;
@@ -125,7 +165,6 @@ export async function fetchDailyPrayerTimes(
       : 90.4125
   ).toFixed(4);
   const cacheSignature = `${todayKey}_${lat}_${lon}_${schoolParam}`;
-  const locationSignature = `${lat}_${lon}_${schoolParam}`;
   const readCachedTimings = () => {
     try {
       const rawCache = safeLocalStorageGet(WAQT_DAILY_CACHE_KEY);
@@ -135,7 +174,6 @@ export async function fetchDailyPrayerTimes(
       const cache = value as {
         signature?: unknown;
         timings?: unknown;
-        updatedAt?: unknown;
       };
       if (
         typeof cache.signature !== 'string' ||
@@ -146,21 +184,7 @@ export async function fetchDailyPrayerTimes(
       if (cache.signature === cacheSignature) {
         return cache.timings;
       }
-      const suffix = `_${locationSignature}`;
-      if (!cache.signature.endsWith(suffix)) return null;
-      const cachedDateKey = cache.signature.slice(0, -suffix.length);
-      const updatedAt = cache.updatedAt;
-      if (
-        !isValidDateKey(cachedDateKey) ||
-        cachedDateKey > todayKey ||
-        typeof updatedAt !== 'number' ||
-        !Number.isFinite(updatedAt) ||
-        now.getTime() - updatedAt > 48 * 60 * 60 * 1000 ||
-        updatedAt > now.getTime() + 5 * 60 * 1000
-      ) {
-        return null;
-      }
-      return cache.timings;
+      return null;
     } catch {
       return null;
     }
@@ -180,9 +204,10 @@ export async function fetchDailyPrayerTimes(
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const yyyy = now.getFullYear();
     const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${yyyy}?latitude=${lat}&longitude=${lon}&method=1&school=${schoolParam}`;
-    const resp = await fetch(url);
+    const resp = await fetch(url, signal ? { signal } : undefined);
     if (!resp.ok) throw new Error('Aladhan API unavailable');
     const json: unknown = await resp.json();
+    if (signal?.aborted) return { timings: null, fromCache: true };
     const data =
       json && typeof json === 'object' && 'data' in json
         ? json.data
@@ -203,8 +228,9 @@ export async function fetchDailyPrayerTimes(
       return { timings, fromCache: false };
     }
   } catch {
-    // Use only validated cached timings for the same location.
+    if (signal?.aborted) return { timings: null, fromCache: true };
+    // Keep the current schedule when the endpoint is unavailable.
   }
 
-  return { timings: readCachedTimings(), fromCache: true };
+  return { timings: null, fromCache: true };
 }

@@ -10,6 +10,8 @@ export default function SettingsSection() {
     appTheme,
     waqtLocationSettings,
     isDetectingLocation,
+    isRefreshingPrayerTimes,
+    prayerTimesError,
     quranReaderPrefs,
     setAppTheme,
     setAppUiLanguage,
@@ -247,16 +249,28 @@ export default function SettingsSection() {
             <div className="pt-1">
               <button
                 type="button"
-                onClick={() => refreshDailyPrayerTimesFromApi(true)}
-                className="w-full btn-bubble py-2 px-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5"
+                disabled={isRefreshingPrayerTimes}
+                onClick={() => void refreshDailyPrayerTimesFromApi(true)}
+                className="w-full btn-bubble py-2 px-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <span>🔄</span>
                 <span id="settingsRefreshWaqtBtnText">
-                  {isEn
-                    ? 'Refresh Today’s Prayer Times Now'
-                    : 'আজকের ওয়াক্ত এখনই আপডেট করুন'}
+                  {isRefreshingPrayerTimes
+                    ? isEn
+                      ? 'Refreshing Prayer Times...'
+                      : 'ওয়াক্তের সময় আপডেট হচ্ছে...'
+                    : isEn
+                      ? 'Refresh Today’s Prayer Times Now'
+                      : 'আজকের ওয়াক্ত এখনই আপডেট করুন'}
                 </span>
               </button>
+              {prayerTimesError ? (
+                <p role="status" className="text-xs text-rose-300">
+                  {isEn
+                    ? 'Prayer times could not be refreshed. The current schedule was kept.'
+                    : 'ওয়াক্তের সময় আপডেট করা যায়নি। বর্তমান সময়সূচি রাখা হয়েছে।'}
+                </p>
+              ) : null}
             </div>
           </div>
 
