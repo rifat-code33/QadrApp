@@ -2,7 +2,16 @@
 
 import type { ChangeEvent } from 'react';
 import { useQadr } from '@/lib/app-context';
+import type { PrayerCalculationMethod } from '@/lib/types';
 import OfflinePackageCard from './OfflinePackageCard';
+
+const PRAYER_CALCULATION_METHODS: readonly PrayerCalculationMethod[] = [
+  'karachi',
+  'mwl',
+  'isna',
+  'egypt',
+  'ummalqura',
+];
 
 export default function SettingsSection() {
   const {
@@ -19,6 +28,7 @@ export default function SettingsSection() {
     useGpsForPrayerTimes,
     selectManualWaqtCity,
     setAsrMadhabPreference,
+    setPrayerCalculationMethod,
     refreshDailyPrayerTimesFromApi,
     exportQadrBackupJson,
     importQadrBackupJson,
@@ -110,8 +120,8 @@ export default function SettingsSection() {
               className="text-xs sm:text-sm text-slate-300 leading-relaxed"
             >
               {isEn
-                ? 'Prayer times use your selected location’s local date. Offline, today’s exact cache is used when available; otherwise clearly marked default fallback times are shown.'
-                : 'নির্বাচিত অবস্থানের স্থানীয় তারিখ অনুযায়ী ওয়াক্ত দেখানো হয়। অফলাইনে আজকের নির্ভুল ক্যাশ না থাকলে স্পষ্টভাবে চিহ্নিত ডিফল্ট বিকল্প সময় দেখানো হবে।'}
+                ? `Prayer times are calculated on this device for ${waqtLocationSettings.timeZone || 'your selected timezone'} and work offline.`
+                : `নির্বাচিত অবস্থানের (${waqtLocationSettings.timeZone || 'সময় অঞ্চল'}) স্থানীয় তারিখে ডিভাইসেই ওয়াক্ত হিসাব হয় এবং অফলাইনেও কাজ করে।`}
             </p>
 
             <div className="space-y-2.5">
@@ -200,7 +210,7 @@ export default function SettingsSection() {
                 id="settingsMethodTag"
                 className="text-[11px] font-bold text-purple-300"
               >
-                Karachi Method
+                {(waqtLocationSettings.calculationMethod || 'karachi').toUpperCase()}
               </span>
             </div>
             <h3
@@ -257,6 +267,29 @@ export default function SettingsSection() {
               </button>
             </div>
 
+            <label className="block space-y-1.5 pt-1">
+              <span className="text-xs font-bold text-slate-200">
+                {isEn ? 'Prayer calculation method' : 'ওয়াক্ত হিসাব পদ্ধতি'}
+              </span>
+              <select
+                id="settingsCalculationMethod"
+                value={waqtLocationSettings.calculationMethod || 'karachi'}
+                onChange={(event) => {
+                  const method = PRAYER_CALCULATION_METHODS.find(
+                    (item) => item === event.currentTarget.value
+                  );
+                  if (method) setPrayerCalculationMethod(method);
+                }}
+                className="w-full min-h-11 rounded-xl border border-white/15 bg-black/60 px-3 text-sm font-bold text-white focus:outline-none focus:border-emerald-400"
+              >
+                <option value="karachi">Karachi (18° / 18°)</option>
+                <option value="mwl">Muslim World League (18° / 17°)</option>
+                <option value="isna">ISNA (15° / 15°)</option>
+                <option value="egypt">Egyptian (19.5° / 17.5°)</option>
+                <option value="ummalqura">Umm al-Qura (18.5° / 90 min)</option>
+              </select>
+            </label>
+
             <div className="pt-1">
               <button
                 type="button"
@@ -278,8 +311,8 @@ export default function SettingsSection() {
               {prayerTimesError ? (
                 <p role="status" className="text-xs text-rose-300">
                   {isEn
-                    ? 'Today’s prayer times could not be verified. Default fallback timings are displayed.'
-                    : 'আজকের ওয়াক্তের সময় যাচাই হয়নি। ডিফল্ট বিকল্প সময় দেখানো হচ্ছে।'}
+                    ? 'Prayer timings are unavailable for the selected location. Previously stored timings are not presented as today’s.'
+                    : 'নির্বাচিত অবস্থানের ওয়াক্তের সময় হিসাব করা যায়নি। আগের দিনের সময়কে আজকের সময় হিসেবে দেখানো হচ্ছে না।'}
                 </p>
               ) : null}
             </div>

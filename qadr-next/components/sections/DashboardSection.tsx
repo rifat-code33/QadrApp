@@ -20,6 +20,7 @@ export default function DashboardSection() {
     isEn,
     waqtLocationSettings,
     isDetectingLocation,
+    isRefreshingPrayerTimes,
     prayerTimesError,
     waqtUndoDeadlines,
     switchSection,
@@ -29,6 +30,8 @@ export default function DashboardSection() {
     promptUnlockWaqt,
     openAutoQadaInLedger,
   } = useQadr();
+  const prayerTimesReady =
+    mounted && !isRefreshingPrayerTimes && !prayerTimesError;
 
   const { gregorianBn, hijriBn: hijriDisplay } = getFormattedDates(
     now,
@@ -97,14 +100,18 @@ export default function DashboardSection() {
                 <span>📍</span>
                 <span id="locationText">{locLabel}</span>
               </button>
-              {prayerTimesError ? (
+              {!prayerTimesReady ? (
                 <span
                   role="status"
                   className="text-[11px] font-semibold text-rose-200 bg-rose-500/15 border border-rose-400/35 px-2.5 py-1 rounded-full"
                 >
-                  {isEn
-                    ? 'Fallback times · not verified'
-                    : 'বিকল্প সময় · যাচাই হয়নি'}
+                  {prayerTimesError
+                    ? isEn
+                      ? 'Timings unavailable · not using stale values'
+                      : 'ওয়াক্তের সময় অনুপলব্ধ · পুরোনো সময় নয়'
+                    : isEn
+                      ? 'Calculating selected location timings…'
+                      : 'নির্বাচিত অবস্থানের ওয়াক্তের সময় হিসাব হচ্ছে…'}
                 </span>
               ) : null}
             </div>
@@ -163,7 +170,9 @@ export default function DashboardSection() {
             false,
             appUiLanguage
           );
-          const phase = getWaqtTimingPhase(w, now);
+          const phase = prayerTimesReady
+            ? getWaqtTimingPhase(w, now)
+            : 'upcoming';
           const isLockedUpcoming = phase === 'upcoming';
           const isAutoQada = w.status === 'auto-qada';
           const isFinalized =
@@ -212,7 +221,18 @@ export default function DashboardSection() {
                         ({dispLabels.bangla})
                       </span>
                     </div>
-                    <p className="text-xs text-slate-300 mt-1">⏰ {w.time}</p>
+                    <p className="text-xs text-slate-300 mt-1">
+                      ⏰{' '}
+                      {prayerTimesReady
+                        ? w.time
+                        : prayerTimesError
+                          ? isEn
+                            ? 'Unavailable'
+                            : 'অনুপলব্ধ'
+                          : isEn
+                            ? 'Calculating…'
+                            : 'হিসাব হচ্ছে…'}
+                    </p>
                   </div>
                 </div>
 
@@ -392,12 +412,14 @@ export default function DashboardSection() {
                 <div className="mt-4 grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3">
                   <button
                     type="button"
-                    disabled={isFinalized}
+                    disabled={isFinalized || !prayerTimesReady}
                     onClick={() => markWaqtStatus(w.id, 'ada')}
                     className={`${
-                      isFinalized ? 'cursor-not-allowed' : 'btn-bubble'
+                      isFinalized || !prayerTimesReady
+                        ? 'cursor-not-allowed'
+                        : 'btn-bubble'
                     } min-h-11 gap-2 rounded-xl border px-3 py-2 font-bold flex flex-wrap items-center justify-center transition ${
-                      isFinalized
+                      isFinalized || !prayerTimesReady
                         ? 'bg-white/2 border-white/10 text-slate-500 opacity-35'
                         : isLockedUpcoming
                           ? 'bg-white/2 border-white/10 text-slate-500 opacity-55 cursor-not-allowed'
@@ -417,14 +439,16 @@ export default function DashboardSection() {
 
                   <button
                     type="button"
-                    disabled={isFinalized}
+                    disabled={isFinalized || !prayerTimesReady}
                     onClick={() => markWaqtStatus(w.id, 'qada')}
                     className={`${
-                      isFinalized ? 'cursor-not-allowed' : 'btn-bubble'
+                      isFinalized || !prayerTimesReady
+                        ? 'cursor-not-allowed'
+                        : 'btn-bubble'
                     } min-h-11 gap-2 rounded-xl border px-3 py-2 font-bold flex flex-wrap items-center justify-center transition ${
                       w.status === 'qada'
                         ? 'bg-purple-500 text-white border-purple-300 shadow-lg shadow-purple-500/30'
-                        : isFinalized
+                        : isFinalized || !prayerTimesReady
                           ? 'bg-white/2 border-white/10 text-slate-500 opacity-35'
                           : isLockedUpcoming
                             ? 'bg-white/2 border-white/10 text-slate-500 opacity-55 cursor-not-allowed'

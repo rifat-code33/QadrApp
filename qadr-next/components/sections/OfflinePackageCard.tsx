@@ -47,9 +47,13 @@ export default function OfflinePackageCard() {
                   ? '⏳ Downloading Offline Package...'
                   : '⏳ অফলাইন প্যাকেজ ডাউনলোড হচ্ছে...'
               : offlineError
-                ? isEn
-                  ? '⚠️ Network Paused • Retry'
-                  : '⚠️ নেটওয়ার্ক বিরতি • পুনরায় চেষ্টা করুন'
+                ? !isOnline
+                  ? isEn
+                    ? '⚠️ Internet disconnected • progress saved'
+                    : '⚠️ ইন্টারনেট বিচ্ছিন্ন • অগ্রগতি সংরক্ষিত'
+                  : isEn
+                    ? '⚠️ Network Paused • Retry'
+                    : '⚠️ নেটওয়ার্ক বিরতি • পুনরায় চেষ্টা করুন'
                 : isEn
                   ? '📦 Complete Offline Package'
                   : '📦 সম্পূর্ণ অফলাইন প্যাকেজ'}
@@ -90,23 +94,23 @@ export default function OfflinePackageCard() {
                 ? 'Offline Package Download Paused'
                 : 'অফলাইন প্যাকেজ ডাউনলোড বিরতিতে আছে'
               : isEn
-                ? 'Save app files, Salah guide images & the full Quran (30 Paras + 114 Surahs) offline'
-                : 'অ্যাপ ফাইল, নামাজ শিক্ষার ছবি ও সম্পূর্ণ কুরআন (৩০ পারা + ১১৪ সূরা) অফলাইনে সেভ করুন'}
+                ? 'Prepare app files, Salah guide images & the full Quran (30 Paras + 114 Surahs) for offline use'
+                : 'অফলাইনে ব্যবহারের জন্য অ্যাপ ফাইল, নামাজ শিক্ষার ছবি ও সম্পূর্ণ কুরআন (৩০ পারা + ১১৪ সূরা) প্রস্তুত করুন'}
       </h3>
 
       <p id="offlinePkgSubtitle" className="text-xs text-slate-300">
         {offlineError ||
           (offlineStats.isComplete
             ? isEn
-              ? 'Saved Quran and app files are available offline. Prayer-time updates and other live services still need internet; your personal data is stored separately.'
-              : 'সংরক্ষিত কুরআন ও অ্যাপ ফাইল অফলাইনে পাওয়া যাবে। ওয়াক্তের নতুন সময় ও অন্যান্য লাইভ সেবার জন্য ইন্টারনেট প্রয়োজন; আপনার ব্যক্তিগত ডেটা আলাদাভাবে সংরক্ষিত থাকে।'
+              ? 'Saved Quran, built-in feature content, and locally calculated prayer times work offline. Personal records remain stored separately.'
+              : 'সংরক্ষিত কুরআন, অ্যাপের অন্তর্ভুক্ত উপাত্ত ও স্থানীয়ভাবে হিসাব করা ওয়াক্ত অফলাইনে কাজ করে। ব্যক্তিগত রেকর্ড আলাদাভাবে সংরক্ষিত থাকে।'
             : offlineRunning
               ? isEn
-                ? 'Downloading in small batches. Existing Quran, bookmarks, notes, and app data are kept.'
-                : 'ছোট ব্যাচে ডাউনলোড হচ্ছে। আগের কুরআন, বুকমার্ক, নোট ও অ্যাপ ডেটা অক্ষত থাকবে।'
+                ? 'Downloading one resource at a time with saved checkpoints. Existing Quran, bookmarks, notes, and app data are kept.'
+                : 'চেকপয়েন্টসহ একবারে একটি উপাদান ডাউনলোড হচ্ছে। আগের কুরআন, বুকমার্ক, নোট ও অ্যাপ ডেটা অক্ষত থাকবে।'
               : isEn
-                ? 'Download the app shell, required images, and Quran content for offline access.'
-                : 'অফলাইনে ব্যবহারের জন্য অ্যাপ শেল, প্রয়োজনীয় ছবি ও কুরআনের উপাত্ত ডাউনলোড করুন।')}
+                ? 'Offline resources download automatically when internet is available and resume after reconnecting or reopening the app.'
+                : 'ইন্টারনেট থাকলে অফলাইন উপাত্ত স্বয়ংক্রিয়ভাবে ডাউনলোড হয় এবং সংযোগ ফিরলে বা অ্যাপ আবার খুললে চালু থাকে।')}
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-300">

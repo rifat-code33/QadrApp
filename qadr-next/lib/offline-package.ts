@@ -4,6 +4,17 @@ import { safeLocalStorageSet } from './utils';
 
 export const OFFLINE_SHELL_CACHE_NAME = 'salah-qada-offline-v2';
 const INSTALL_ASSET_CACHE_BUCKET = 'salah-qada-full-pkg-staging-v1';
+const DOWNLOAD_MANIFEST_STORE = 'offline_download_manifest';
+const PACKAGE_VERSION = 'offline-package-v2';
+
+export interface OfflineResourceRecord {
+  id: string;
+  feature: string;
+  status: 'pending' | 'completed' | 'failed';
+  packageVersion: string;
+  updatedAt: number;
+  bytes?: number;
+}
 
 function getNextStaticAssetUrls(html: string): string[] {
   const urls = new Set<string>();
@@ -48,9 +59,61 @@ function isCssAsset(url: string): boolean {
   }
 }
 
+export async function verifyNetworkConnectivity(
+  signal?: AbortSignal
+): Promise<boolean> {
+  try {
+    const response = await fetch(
+      `/manifest.json?connectivity-check=${Date.now()}`,
+      { cache: 'no-store', signal }
+    );
+    if (!response.ok) return false;
+    const manifest: unknown = await response.json();
+    return Boolean(
+      manifest &&
+        typeof manifest === 'object' &&
+        'name' in manifest &&
+        manifest.name === 'Qadr (ক্বদর)' &&
+        'start_url' in manifest &&
+        manifest.start_url === '/'
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  attempts = 3
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (options.signal?.aborted) {
+      throw new DOMException('The request was aborted.', 'AbortError');
+    }
+    try {
+      const response = await fetch(url, options);
+      if (response.ok) return response;
+      const error = new Error(`Request failed (${response.status}): ${url}`);
+      if (response.status < 500 && response.status !== 429) throw error;
+      lastError = error;
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      lastError = error;
+    }
+    if (attempt + 1 < attempts) {
+      await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`Request failed: ${url}`);
+}
+
 class OfflinePackageEngineClass {
   readonly DB_NAME = 'salah_qada_offline_db';
-  readonly DB_VERSION = 1;
+  readonly DB_VERSION = 2;
   readonly STORE_NAME = 'quran_bundles';
   readonly ASSET_CACHE_BUCKET = 'salah-qada-full-pkg-v1';
   readonly META_FLAG_KEY = 'salah_qada_full_pkg_meta_v1';
@@ -118,6 +181,9 @@ class OfflinePackageEngineClass {
           if (!db.objectStoreNames.contains(this.STORE_NAME)) {
             db.createObjectStore(this.STORE_NAME);
           }
+          if (!db.objectStoreNames.contains(DOWNLOAD_MANIFEST_STORE)) {
+            db.createObjectStore(DOWNLOAD_MANIFEST_STORE, { keyPath: 'id' });
+          }
         };
         req.onsuccess = (event) => {
           const db = (event.target as IDBOpenDBRequest).result;
@@ -175,6 +241,150 @@ class OfflinePackageEngineClass {
     });
   }
 
+  async verifyStoredQuranRecord(key: string): Promise<boolean> {
+    if (!this.isBrowserSafe()) return false;
+    const stored = await this.getQuranRecord<unknown>(key);
+    if (stored !== null && this.isValidQuranRecord(key, stored)) return true;
+    try {
+      const raw = window.localStorage.getItem(QURAN_CACHE_PREFIX + key);
+      return Boolean(
+        raw && this.isValidQuranRecord(key, JSON.parse(raw) as unknown)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async checkpointResource(
+    id: string,
+    feature: string,
+    status: OfflineResourceRecord['status'],
+    bytes?: number
+  ): Promise<void> {
+    const db = await this.openDB();
+    if (!db) throw new Error('Persistent download storage is unavailable.');
+    const record: OfflineResourceRecord = {
+      id,
+      feature,
+      status,
+      packageVersion: PACKAGE_VERSION,
+      updatedAt: Date.now(),
+      ...(bytes === undefined ? {} : { bytes }),
+    };
+    await new Promise<void>((resolve, reject) => {
+      try {
+        const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readwrite');
+        tx.objectStore(DOWNLOAD_MANIFEST_STORE).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () =>
+          reject(tx.error || new Error('Download checkpoint failed.'));
+        tx.onabort = () =>
+          reject(tx.error || new Error('Download checkpoint was aborted.'));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async getDownloadManifest(): Promise<OfflineResourceRecord[]> {
+    const db = await this.openDB();
+    if (!db) return [];
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = db.transaction(DOWNLOAD_MANIFEST_STORE, 'readonly');
+        const request = tx.objectStore(DOWNLOAD_MANIFEST_STORE).getAll();
+        request.onsuccess = () =>
+          resolve((request.result || []) as OfflineResourceRecord[]);
+        request.onerror = () =>
+          reject(request.error || new Error('Download manifest could not be read.'));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
+  async hasCachedAsset(url: string): Promise<boolean> {
+    if (typeof caches === 'undefined') return false;
+    try {
+      const active = await caches.open(this.ASSET_CACHE_BUCKET);
+      const staged = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+      const response =
+        (await staged.match(url)) || (await active.match(url));
+      if (!response || !response.ok) return false;
+      if (url === '/') {
+        const html = await response.clone().text();
+        return /<html[\s>]/i.test(html) && html.includes('_next');
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async reconcileDownloadManifest(): Promise<void> {
+    const existing = await this.getDownloadManifest();
+    for (const record of existing) {
+      const isAsset = record.id.startsWith('asset:');
+      const resource = record.id.slice(record.id.indexOf(':') + 1);
+      const exists = isAsset
+        ? await this.hasCachedAsset(resource)
+        : await this.verifyStoredQuranRecord(resource);
+      const status = exists ? 'completed' : 'pending';
+      if (
+        record.status !== status ||
+        record.packageVersion !== PACKAGE_VERSION
+      ) {
+        await this.checkpointResource(
+          record.id,
+          record.feature,
+          status,
+          exists ? record.bytes : undefined
+        );
+      }
+    }
+  }
+
+  async initializeDownloadManifest(): Promise<void> {
+    const records = await this.getDownloadManifest();
+    const knownIds = new Set(records.map((record) => record.id));
+    const resources: Array<{ id: string; feature: string; exists: boolean }> = [];
+    resources.push({
+      id: 'quran:surah_meta_list',
+      feature: 'Quran',
+      exists: this.hasKey('surah_meta_list'),
+    });
+    for (let para = 1; para <= 30; para++) {
+      resources.push({
+        id: `quran:juz_${para}`,
+        feature: 'Quran',
+        exists: this.hasKey(`juz_${para}`),
+      });
+    }
+    for (let surah = 1; surah <= 114; surah++) {
+      resources.push({
+        id: `quran:surah_${surah}`,
+        feature: 'Quran',
+        exists: this.hasKey(`surah_${surah}`),
+      });
+    }
+    for (const url of this.APP_ASSET_URLS) {
+      resources.push({
+        id: `asset:${url}`,
+        feature: 'Application',
+        exists: await this.hasCachedAsset(url),
+      });
+    }
+    for (const resource of resources) {
+      if (!knownIds.has(resource.id)) {
+        await this.checkpointResource(
+          resource.id,
+          resource.feature,
+          resource.exists ? 'completed' : 'pending'
+        );
+      }
+    }
+  }
+
   async syncIndexFromStorage(): Promise<void> {
     if (!this.isBrowserSafe()) return;
     this.cachedKeySet.clear();
@@ -230,19 +440,17 @@ class OfflinePackageEngineClass {
         try {
           const tx = db.transaction(this.STORE_NAME, 'readonly');
           const store = tx.objectStore(this.STORE_NAME);
-          const keysRequest = store.getAllKeys();
-          const valuesRequest = store.getAll();
-          tx.oncomplete = () => {
-            const keys = keysRequest.result || [];
-            const values = valuesRequest.result || [];
-            keys.forEach((key, index) => {
-              const normalizedKey = String(key);
-              if (this.isValidQuranRecord(normalizedKey, values[index])) {
-                this.cachedKeySet.add(normalizedKey);
-              }
-            });
-            resolve();
+          const cursorRequest = store.openCursor();
+          cursorRequest.onsuccess = () => {
+            const cursor = cursorRequest.result;
+            if (!cursor) return;
+            const normalizedKey = String(cursor.key);
+            if (this.isValidQuranRecord(normalizedKey, cursor.value)) {
+              this.cachedKeySet.add(normalizedKey);
+            }
+            cursor.continue();
           };
+          tx.oncomplete = () => resolve();
           tx.onerror = () => resolve();
           tx.onabort = () => resolve();
         } catch {
@@ -267,15 +475,14 @@ class OfflinePackageEngineClass {
         const staticAssets = hasCurrentPageAssets
           ? pageStaticAssets
           : cachedStaticAssets;
-        const cssAssets = await Promise.all(
-          staticAssets.filter(isCssAsset).map(async (url) => {
-            const response =
-              (await stagedCache.match(url)) || (await cache.match(url));
-            return response
-              ? getCssStaticAssetUrls(await response.clone().text())
-              : [];
-          })
-        );
+        const cssAssets: string[][] = [];
+        for (const url of staticAssets.filter(isCssAsset)) {
+          const response =
+            (await stagedCache.match(url)) || (await cache.match(url));
+          cssAssets.push(
+            response ? getCssStaticAssetUrls(await response.clone().text()) : []
+          );
+        }
         const requiredAssets = [
           ...new Set([
             ...this.APP_ASSET_URLS,
@@ -284,21 +491,25 @@ class OfflinePackageEngineClass {
           ]),
         ];
         this.expectedAssetsCount = requiredAssets.length;
-        const cachedAssets = await Promise.all(requiredAssets.map(async (url) => {
+        let cachedAssets = 0;
+        for (const url of requiredAssets) {
           if (url === '/' && hasCurrentPageAssets) {
-            const hasCurrentAssets = await Promise.all(
-              pageStaticAssets.map(async (asset) =>
-                Boolean(
-                  (await stagedCache.match(asset)) ||
-                    (await cache.match(asset))
-                )
-              )
-            );
-            if (hasCurrentAssets.some((found) => !found)) return undefined;
+            let hasCurrentAssets = true;
+            for (const asset of pageStaticAssets) {
+              const found =
+                (await stagedCache.match(asset)) || (await cache.match(asset));
+              if (!found?.ok) {
+                hasCurrentAssets = false;
+                break;
+              }
+            }
+            if (!hasCurrentAssets) continue;
           }
-          return (await stagedCache.match(url)) || (await cache.match(url));
-        }));
-        this.cachedAssetsCount = cachedAssets.filter(Boolean).length;
+          const response =
+            (await stagedCache.match(url)) || (await cache.match(url));
+          if (response?.ok) cachedAssets += 1;
+        }
+        this.cachedAssetsCount = cachedAssets;
       } catch {
         this.expectedAssetsCount = this.APP_ASSET_URLS.length;
         this.cachedAssetsCount = 0;
@@ -309,6 +520,7 @@ class OfflinePackageEngineClass {
       this.cachedAssetsCount = 0;
       this.assetsPendingPromotion = false;
     }
+    await this.reconcileDownloadManifest();
   }
 
   isValidQuranRecord(key: string, value: unknown): boolean {
@@ -485,27 +697,47 @@ class OfflinePackageEngineClass {
       throw new Error('Offline storage is not available in this browser.');
     }
 
-    const cache = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+    let cache = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
     this.currentTask = 'Fetching the latest application shell';
+    await this.checkpointResource('asset:/', 'Application', 'pending');
     let shellResponse: Response;
     try {
-      shellResponse = await fetch('/', { cache: 'no-store', signal });
+      shellResponse = await fetchWithRetry(
+        '/',
+        { cache: 'no-store', signal },
+        3
+      );
     } catch (error) {
       throw new Error(
         'The latest app shell could not be fetched; existing offline files were kept.',
         { cause: error }
       );
     }
-    if (!shellResponse.ok) {
-      throw new Error('The app shell could not be cached.');
+    const shellHtml = await shellResponse.clone().text();
+    if (!/<html[\s>]/i.test(shellHtml) || !shellHtml.includes('_next')) {
+      throw new Error('The latest app shell response was not a valid application page.');
     }
-    this.recordDownloadedBytes(
-      (await shellResponse.clone().arrayBuffer()).byteLength
-    );
+    const previousStageShell = await cache.match('/');
+    if (
+      previousStageShell &&
+      (await previousStageShell.clone().text()) !== shellHtml
+    ) {
+      await caches.delete(INSTALL_ASSET_CACHE_BUCKET);
+      cache = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+    }
+    const shellBytes = await shellResponse.clone().arrayBuffer();
+    this.recordDownloadedBytes(shellBytes.byteLength);
     await cache.put('/', shellResponse.clone());
-    const staticAssets = getNextStaticAssetUrls(
-      await shellResponse.clone().text()
+    if (!(await this.hasCachedAsset('/'))) {
+      throw new Error('The latest app shell could not be verified in cache.');
+    }
+    await this.checkpointResource(
+      'asset:/',
+      'Application',
+      'completed',
+      shellBytes.byteLength
     );
+    const staticAssets = getNextStaticAssetUrls(shellHtml);
     const requiredAssets = [
       ...new Set([...this.APP_ASSET_URLS, ...staticAssets]),
     ];
@@ -519,6 +751,7 @@ class OfflinePackageEngineClass {
       if (this.isPaused) break;
       if (url === '/') continue;
       this.currentTask = url;
+      const resourceId = `asset:${url}`;
       try {
         const requestOptions: RequestInit = { cache: 'no-store', signal };
         if (
@@ -527,16 +760,39 @@ class OfflinePackageEngineClass {
         ) {
           requestOptions.headers = { 'x-qadr-cache-refresh': '1' };
         }
-        const response = await fetch(url, requestOptions);
-        if (!response.ok) {
-          throw new Error(`Asset request failed: ${url}`);
+        const stagedResponse = await cache.match(url);
+        if (stagedResponse?.ok) {
+          this.cachedAssetsCount += 1;
+          await this.checkpointResource(resourceId, 'Application', 'completed');
+          onProgress?.();
+          continue;
+        }
+        await this.checkpointResource(resourceId, 'Application', 'pending');
+        const response = await fetchWithRetry(url, requestOptions, 3);
+        const contentType = response.headers.get('content-type') || '';
+        if (
+          (url.endsWith('.js') || url.endsWith('.css')) &&
+          contentType.includes('text/html')
+        ) {
+          throw new Error(`An HTML error page was returned for ${url}.`);
         }
         const transferred = await response.clone().arrayBuffer();
         this.recordDownloadedBytes(transferred.byteLength);
         await cache.put(url, response.clone());
+        const stored = await cache.match(url);
+        if (!stored?.ok) throw new Error(`Asset could not be verified: ${url}`);
+        const byteLength = Number(stored.headers.get('content-length'));
+        await this.checkpointResource(
+          resourceId,
+          'Application',
+          'completed',
+          Number.isFinite(byteLength) && byteLength > 0
+            ? byteLength
+            : undefined
+        );
         if (isCssAsset(url)) {
           for (const cssAsset of getCssStaticAssetUrls(
-            await response.clone().text()
+            await stored.clone().text()
           )) {
             if (requiredAssets.includes(cssAsset)) continue;
             requiredAssets.push(cssAsset);
@@ -544,9 +800,12 @@ class OfflinePackageEngineClass {
           }
         }
         this.cachedAssetsCount += 1;
-      } catch {
+      } catch (error) {
+        await this.checkpointResource(resourceId, 'Application', 'failed');
         failures.push(url);
         this.failedResources = failures.length;
+        if (signal?.aborted || this.isPaused) break;
+        console.error(`Offline asset download failed for ${url}:`, error);
       }
       onProgress?.();
     }

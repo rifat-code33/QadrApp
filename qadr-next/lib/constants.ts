@@ -137,6 +137,8 @@ export const DEFAULT_WAQT_LOCATION_SETTINGS: WaqtLocationSettings = {
   customLabelBn: 'ঢাকা, বাংলাদেশ',
   customLabelEn: 'Dhaka, Bangladesh',
   madhab: 'hanafi',
+  timeZone: 'Asia/Dhaka',
+  calculationMethod: 'karachi',
 };
 
 export const WAQT_QUOTES: Record<WaqtId, string> = {

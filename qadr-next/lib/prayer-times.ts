@@ -1,9 +1,11 @@
+import tzLookup from 'tz-lookup';
 import {
   DEFAULT_WAQT_LOCATION_SETTINGS,
   PRESET_WAQT_CITIES,
   WAQT_DAILY_CACHE_KEY,
   WAQT_SETTINGS_STORAGE_KEY,
 } from './constants';
+import { calculateLocalPrayerTimings } from './prayer-calculator';
 import type { UiLanguage, WaqtItem, WaqtLocationSettings } from './types';
 import {
   format24To12Display,
@@ -37,15 +39,6 @@ const PRESET_TIME_ZONES: Record<string, string> = {
   newyork: 'America/New_York',
 };
 
-export const SAFE_FALLBACK_TIMINGS: AladhanTimings = {
-  Fajr: '04:55',
-  Sunrise: '06:12',
-  Dhuhr: '12:05',
-  Asr: '15:45',
-  Maghrib: '17:14',
-  Isha: '18:35',
-};
-
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
 interface DailyPrayerCache {
@@ -56,11 +49,21 @@ interface DailyPrayerCache {
   latitude?: unknown;
   longitude?: unknown;
   schoolParam?: unknown;
+  calculationMethod?: unknown;
+}
+
+export interface PrayerTimings {
+  Fajr?: string;
+  Sunrise?: string;
+  Dhuhr?: string;
+  Asr?: string;
+  Maghrib?: string;
+  Isha?: string;
 }
 
 export interface PrayerTimesLookupResult {
-  timings: AladhanTimings;
-  source: 'cache' | 'network' | 'fallback';
+  timings: PrayerTimings;
+  source: 'cache' | 'calculated';
   localDateKey: string | null;
   timeZone: string | null;
 }
@@ -109,20 +112,22 @@ function readDailyCache(): DailyPrayerCache | null {
   }
 }
 
-function normalizeCoordinates(settings: WaqtLocationSettings) {
-  const rawLat = Number(settings.lat);
-  const rawLon = Number(settings.lon);
+function getCoordinates(settings: WaqtLocationSettings) {
+  const latitude = Number(settings.lat);
+  const longitude = Number(settings.lon);
+  if (
+    !Number.isFinite(latitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    !Number.isFinite(longitude) ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    throw new Error('Prayer time coordinates are invalid.');
+  }
   return {
-    latitude: (
-      Number.isFinite(rawLat) && rawLat >= -90 && rawLat <= 90
-        ? rawLat
-        : 23.8103
-    ).toFixed(4),
-    longitude: (
-      Number.isFinite(rawLon) && rawLon >= -180 && rawLon <= 180
-        ? rawLon
-        : 90.4125
-    ).toFixed(4),
+    latitude: latitude.toFixed(4),
+    longitude: longitude.toFixed(4),
   };
 }
 
@@ -133,17 +138,15 @@ export function getPrayerTimesTimeZone(
     const presetZone = PRESET_TIME_ZONES[settings.cityKey];
     if (isValidTimeZone(presetZone)) return presetZone;
   }
+  if (isValidTimeZone(settings.timeZone)) return settings.timeZone;
 
-  const { latitude, longitude } = normalizeCoordinates(settings);
-  const schoolParam = settings.madhab === 'shafii' ? 0 : 1;
-  const cache = readDailyCache();
-  return cache &&
-    cache.latitude === latitude &&
-    cache.longitude === longitude &&
-    cache.schoolParam === schoolParam &&
-    isValidTimeZone(cache.timeZone)
-    ? cache.timeZone
-    : null;
+  try {
+    const { latitude, longitude } = getCoordinates(settings);
+    const timeZone = tzLookup(Number(latitude), Number(longitude));
+    return isValidTimeZone(timeZone) ? timeZone : null;
+  } catch {
+    return null;
+  }
 }
 
 export function getPrayerTimesLocalDateKey(
@@ -154,23 +157,15 @@ export function getPrayerTimesLocalDateKey(
   return timeZone ? getLocalDateKey(now, timeZone) : null;
 }
 
-function isValidTimings(value: unknown): value is AladhanTimings {
+function isValidTimings(value: unknown): value is PrayerTimings {
   if (!value || typeof value !== 'object') return false;
   return TIMING_KEYS.every((key) => {
     const time = (value as Record<string, unknown>)[key];
-    if (typeof time !== 'string') return false;
-    const clock = time.trim().split(/\s+/)[0];
-    return /^([01]?\d|2[0-3]):([0-5]\d)$/.test(clock);
+    return (
+      typeof time === 'string' &&
+      /^([01]?\d|2[0-3]):([0-5]\d)$/.test(time.trim().split(/\s+/)[0])
+    );
   });
-}
-
-export interface AladhanTimings {
-  Fajr?: string;
-  Sunrise?: string;
-  Dhuhr?: string;
-  Asr?: string;
-  Maghrib?: string;
-  Isha?: string;
 }
 
 export class PrayerTimesRequestManager {
@@ -217,13 +212,29 @@ export function loadWaqtLocationSettings(): WaqtLocationSettings {
   try {
     const raw = safeLocalStorageGet(WAQT_SETTINGS_STORAGE_KEY);
     if (raw) {
-      return {
-        ...DEFAULT_WAQT_LOCATION_SETTINGS,
-        ...(JSON.parse(raw) as Partial<WaqtLocationSettings>),
-      };
+      const stored: unknown = JSON.parse(raw);
+      if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+        const savedSettings = stored as Partial<WaqtLocationSettings>;
+        const settings = {
+          ...DEFAULT_WAQT_LOCATION_SETTINGS,
+          ...savedSettings,
+        };
+        const presetZone =
+          settings.mode === 'city'
+            ? PRESET_TIME_ZONES[settings.cityKey]
+            : null;
+        const timeZone =
+          presetZone ||
+          (isValidTimeZone(savedSettings.timeZone)
+            ? savedSettings.timeZone
+            : '') ||
+          getPrayerTimesTimeZone({ ...settings, timeZone: undefined }) ||
+          DEFAULT_WAQT_LOCATION_SETTINGS.timeZone;
+        return { ...settings, timeZone };
+      }
     }
   } catch {
-    // Fallback to defaults
+    // Invalid saved settings are replaced by the defaults.
   }
   return { ...DEFAULT_WAQT_LOCATION_SETTINGS };
 }
@@ -236,7 +247,7 @@ export function saveWaqtLocationSettings(
 
 export function applyTimingsToWaqts(
   waqts: WaqtItem[],
-  timingsObj: AladhanTimings,
+  timingsObj: PrayerTimings,
   lang: UiLanguage
 ): WaqtItem[] {
   const fajrStart = parseApiTimeHHMM(timingsObj.Fajr, 4, 55);
@@ -263,11 +274,11 @@ export function applyTimingsToWaqts(
     isha: { start: ishaStart, end: { hour: 23, min: 59 } },
   };
 
-  return waqts.map((w) => {
-    const slot = scheduleMap[w.id];
-    if (!slot) return w;
+  return waqts.map((waqt) => {
+    const slot = scheduleMap[waqt.id];
+    if (!slot) return waqt;
     return {
-      ...w,
+      ...waqt,
       startHour: slot.start.hour,
       startMin: slot.start.min,
       endHour: slot.end.hour,
@@ -282,133 +293,54 @@ export async function fetchDailyPrayerTimes(
   now: Date,
   signal?: AbortSignal
 ): Promise<PrayerTimesLookupResult> {
-  const schoolParam = settings.madhab === 'shafii' ? 0 : 1;
-  const { latitude, longitude } = normalizeCoordinates(settings);
+  if (signal?.aborted) throw new Error('Prayer time calculation was cancelled.');
+  const { latitude, longitude } = getCoordinates(settings);
   const timeZone = getPrayerTimesTimeZone(settings);
   const localDateKey = timeZone ? getLocalDateKey(now, timeZone) : null;
-  const cacheSignature = localDateKey
-    ? `${localDateKey}_${latitude}_${longitude}_${schoolParam}`
-    : null;
-  const cache = readDailyCache();
+  if (!timeZone || !localDateKey) {
+    throw new Error('A valid location and timezone are required for prayer times.');
+  }
 
+  const schoolParam = settings.madhab === 'shafii' ? 0 : 1;
+  const calculationMethod = settings.calculationMethod || 'karachi';
+  const signature =
+    `${localDateKey}_${latitude}_${longitude}_${schoolParam}_${calculationMethod}`;
+  const cache = readDailyCache();
   if (
-    cacheSignature &&
-    cache?.signature === cacheSignature &&
+    cache?.signature === signature &&
     cache.dateKey === localDateKey &&
     cache.timeZone === timeZone &&
     cache.latitude === latitude &&
     cache.longitude === longitude &&
     cache.schoolParam === schoolParam &&
+    cache.calculationMethod === calculationMethod &&
     isValidTimings(cache.timings)
   ) {
-    return {
-      timings: cache.timings,
-      source: 'cache',
-      localDateKey,
-      timeZone,
-    };
+    return { timings: cache.timings, source: 'cache', localDateKey, timeZone };
   }
 
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return {
-      timings: SAFE_FALLBACK_TIMINGS,
-      source: 'fallback',
-      localDateKey,
-      timeZone,
-    };
-  }
-
-  try {
-    const timestamp = Math.floor(now.getTime() / 1000);
-    const url = `https://api.aladhan.com/v1/timings/${timestamp}?latitude=${latitude}&longitude=${longitude}&method=1&school=${schoolParam}`;
-    const resp = await fetch(url, signal ? { signal } : undefined);
-    if (!resp.ok) throw new Error('Aladhan API unavailable');
-    const json: unknown = await resp.json();
-    if (signal?.aborted) {
-      return {
-        timings: SAFE_FALLBACK_TIMINGS,
-        source: 'fallback',
-        localDateKey,
-        timeZone,
-      };
-    }
-    const data =
-      json && typeof json === 'object' && 'data' in json
-        ? json.data
-        : null;
-    const timings =
-      data && typeof data === 'object' && 'timings' in data
-        ? data.timings
-        : null;
-    const meta =
-      data && typeof data === 'object' && 'meta' in data ? data.meta : null;
-    const responseTimeZone =
-      meta && typeof meta === 'object' && 'timezone' in meta
-        ? meta.timezone
-        : null;
-    const date =
-      data && typeof data === 'object' && 'date' in data ? data.date : null;
-    const gregorian =
-      date && typeof date === 'object' && 'gregorian' in date
-        ? date.gregorian
-        : null;
-    const responseDate =
-      gregorian && typeof gregorian === 'object' && 'date' in gregorian
-        ? gregorian.date
-        : null;
-    const dateMatch =
-      typeof responseDate === 'string'
-        ? /^(\d{2})-(\d{2})-(\d{4})$/.exec(responseDate)
-        : null;
-    const responseDateKey = dateMatch
-      ? `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`
-      : null;
-    const responseLocalDateKey = isValidTimeZone(responseTimeZone)
-      ? getLocalDateKey(now, responseTimeZone)
-      : null;
-
-    if (
-      isValidTimings(timings) &&
-      isValidTimeZone(responseTimeZone) &&
-      responseDateKey &&
-      responseDateKey === responseLocalDateKey
-    ) {
-      const signature = `${responseDateKey}_${latitude}_${longitude}_${schoolParam}`;
-      safeLocalStorageSet(
-        WAQT_DAILY_CACHE_KEY,
-        JSON.stringify({
-          signature,
-          dateKey: responseDateKey,
-          timeZone: responseTimeZone,
-          latitude,
-          longitude,
-          schoolParam,
-          timings,
-          updatedAt: Date.now(),
-        })
-      );
-      return {
-        timings,
-        source: 'network',
-        localDateKey: responseDateKey,
-        timeZone: responseTimeZone,
-      };
-    }
-  } catch {
-    if (signal?.aborted) {
-      return {
-        timings: SAFE_FALLBACK_TIMINGS,
-        source: 'fallback',
-        localDateKey,
-        timeZone,
-      };
-    }
-  }
-
-  return {
-    timings: SAFE_FALLBACK_TIMINGS,
-    source: 'fallback',
+  const timings = calculateLocalPrayerTimings(
+    { ...settings, calculationMethod },
     localDateKey,
-    timeZone,
-  };
+    timeZone
+  );
+  if (!isValidTimings(timings)) {
+    throw new Error('The local prayer time calculation returned invalid timings.');
+  }
+  if (signal?.aborted) throw new Error('Prayer time calculation was cancelled.');
+  safeLocalStorageSet(
+    WAQT_DAILY_CACHE_KEY,
+    JSON.stringify({
+      signature,
+      dateKey: localDateKey,
+      timeZone,
+      latitude,
+      longitude,
+      schoolParam,
+      calculationMethod,
+      timings,
+      updatedAt: Date.now(),
+    })
+  );
+  return { timings, source: 'calculated', localDateKey, timeZone };
 }

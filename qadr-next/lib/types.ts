@@ -15,6 +15,12 @@ export type SectionId =
 export type UiLanguage = 'bn' | 'en';
 
 export type WaqtId = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+export type PrayerCalculationMethod =
+  | 'karachi'
+  | 'mwl'
+  | 'isna'
+  | 'egypt'
+  | 'ummalqura';
 
 export type WaqtStatus = 'pending' | 'ada' | 'qada' | 'auto-qada';
 
@@ -167,6 +173,8 @@ export interface WaqtLocationSettings {
   customLabelBn: string;
   customLabelEn: string;
   madhab: 'hanafi' | 'shafii';
+  timeZone?: string;
+  calculationMethod?: PrayerCalculationMethod;
 }
 
 export interface ToastMessage {

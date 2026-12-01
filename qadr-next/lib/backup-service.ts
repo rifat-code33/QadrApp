@@ -197,6 +197,10 @@ function isValidLocation(
     isOptional(value, 'customLabelEn', (entry) => isText(entry, 200)) &&
     isOptional(value, 'madhab', (entry) =>
       ['hanafi', 'shafii'].includes(String(entry))
+    ) &&
+    isOptional(value, 'timeZone', (entry) => isText(entry, 100)) &&
+    isOptional(value, 'calculationMethod', (entry) =>
+      ['karachi', 'mwl', 'isna', 'egypt', 'ummalqura'].includes(String(entry))
     )
   );
 }

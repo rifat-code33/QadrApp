@@ -6,6 +6,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 const typescript = require('typescript');
+require('fake-indexeddb/auto');
 
 require.extensions['.ts'] = (module, filename) => {
   const source = fs.readFileSync(filename, 'utf8');
@@ -13,6 +14,7 @@ require.extensions['.ts'] = (module, filename) => {
     compilerOptions: {
       module: typescript.ModuleKind.CommonJS,
       target: typescript.ScriptTarget.ES2022,
+      esModuleInterop: true,
     },
   }).outputText;
   module._compile(output, filename);
@@ -36,8 +38,12 @@ const {
   getPrayerTimesLocalDateKey,
   hasPrayerTimesDateChanged,
   PrayerTimesRequestManager,
-  SAFE_FALLBACK_TIMINGS,
 } = require('../lib/prayer-times.ts');
+const {
+  fetchVerifiedParaBundle,
+  searchSurahBundle,
+} = require('../lib/quran-service.ts');
+const { calculateLocalPrayerTimings } = require('../lib/prayer-calculator.ts');
 const { WAQT_DAILY_CACHE_KEY } = require('../lib/constants.ts');
 const {
   OFFLINE_SHELL_CACHE_NAME,
@@ -45,7 +51,7 @@ const {
 } = require('../lib/offline-package.ts');
 
 const originalGlobals = new Map(
-  ['window', 'document', 'caches', 'fetch', 'navigator'].map((key) => [
+  ['window', 'document', 'caches', 'fetch', 'navigator', 'indexedDB'].map((key) => [
     key,
     Object.getOwnPropertyDescriptor(global, key),
   ])
@@ -322,38 +328,15 @@ test('selected-location midnight rollover is timezone-aware', () => {
   );
 });
 
-test('GPS and manual city switching use the selected location timezone', () => {
-  const storage = new Map();
-  global.window = {
-    location: { origin: 'https://qadr.test' },
-    localStorage: {
-      getItem(key) {
-        return storage.get(key) ?? null;
-      },
-      setItem(key, value) {
-        storage.set(key, value);
-      },
-    },
-  };
+test('GPS coordinates and manual city switching resolve the selected timezone', () => {
   const gps = {
     ...DEFAULT_WAQT_LOCATION_SETTINGS,
     mode: 'gps',
     cityKey: '',
     lat: 40.7128,
     lon: -74.006,
+    timeZone: undefined,
   };
-  storage.set(
-    WAQT_DAILY_CACHE_KEY,
-    JSON.stringify({
-      signature: '2026-12-01_40.7128_-74.0060_1',
-      dateKey: '2026-12-01',
-      timeZone: 'America/New_York',
-      latitude: '40.7128',
-      longitude: '-74.0060',
-      schoolParam: 1,
-      timings: SAFE_FALLBACK_TIMINGS,
-    })
-  );
   const instant = new Date('2026-12-02T02:00:00Z');
 
   assert.equal(getPrayerTimesLocalDateKey(gps, instant), '2026-12-01');
@@ -367,33 +350,39 @@ test('GPS and manual city switching use the selected location timezone', () => {
   assert.equal(getPrayerTimesLocalDateKey(gps, instant), '2026-12-01');
 });
 
-test('offline lookup rejects yesterday cache and applies explicit safe timings', async () => {
-  const staleTimings = {
-    Fajr: '04:00',
-    Sunrise: '05:00',
-    Dhuhr: '11:00',
-    Asr: '14:00',
-    Maghrib: '17:00',
-    Isha: '18:00',
-  };
+test('offline calculation ignores yesterday cache and calculates today locally', async () => {
+  const storage = new Map();
   global.window = {
     location: { origin: 'https://qadr.test' },
     localStorage: {
-      getItem() {
-        return JSON.stringify({
-          signature: '2026-12-01_23.8103_90.4125_1',
-          dateKey: '2026-12-01',
-          timeZone: 'Asia/Dhaka',
-          latitude: '23.8103',
-          longitude: '90.4125',
-          schoolParam: 1,
-          timings: staleTimings,
-          updatedAt: Date.now(),
-        });
+      getItem(key) {
+        return storage.get(key) ?? null;
       },
-      setItem() {},
+      setItem(key, value) {
+        storage.set(key, value);
+      },
     },
   };
+  storage.set(
+    WAQT_DAILY_CACHE_KEY,
+    JSON.stringify({
+      signature: '2026-12-01_23.8103_90.4125_1_karachi',
+      dateKey: '2026-12-01',
+      timeZone: 'Asia/Dhaka',
+      latitude: '23.8103',
+      longitude: '90.4125',
+      schoolParam: 1,
+      calculationMethod: 'karachi',
+      timings: {
+        Fajr: '04:00',
+        Sunrise: '05:00',
+        Dhuhr: '11:00',
+        Asr: '14:00',
+        Maghrib: '17:00',
+        Isha: '18:00',
+      },
+    })
+  );
   Object.defineProperty(global, 'navigator', {
     configurable: true,
     value: { onLine: false },
@@ -404,12 +393,13 @@ test('offline lookup rejects yesterday cache and applies explicit safe timings',
     new Date('2026-12-02T00:01:00Z')
   );
 
-  assert.equal(result.source, 'fallback');
-  assert.deepEqual(result.timings, SAFE_FALLBACK_TIMINGS);
+  assert.equal(result.source, 'calculated');
   assert.equal(result.localDateKey, '2026-12-02');
+  assert.notEqual(result.timings.Fajr, '04:00');
+  assert.match(result.timings.Fajr, /^([01]\d|2[0-3]):[0-5]\d$/);
 });
 
-test('offline lookup without today cache returns the defined fallback', async () => {
+test('offline calculation works when today has no cached schedule', async () => {
   global.window = {
     location: { origin: 'https://qadr.test' },
     localStorage: {
@@ -429,12 +419,19 @@ test('offline lookup without today cache returns the defined fallback', async ()
     new Date('2026-12-02T00:01:00Z')
   );
 
-  assert.equal(result.source, 'fallback');
-  assert.deepEqual(result.timings, SAFE_FALLBACK_TIMINGS);
+  assert.equal(result.source, 'calculated');
   assert.equal(result.localDateKey, '2026-12-02');
+  assert.deepEqual(Object.keys(result.timings).sort(), [
+    'Asr',
+    'Dhuhr',
+    'Fajr',
+    'Isha',
+    'Maghrib',
+    'Sunrise',
+  ]);
 });
 
-test('only the latest location request can publish prayer times', async () => {
+test('only the latest selected location request can publish calculated timings', async () => {
   const storage = new Map();
   global.window = {
     location: { origin: 'https://qadr.test' },
@@ -447,97 +444,217 @@ test('only the latest location request can publish prayer times', async () => {
       },
     },
   };
-  Object.defineProperty(global, 'navigator', {
-    configurable: true,
-    value: { onLine: true },
-  });
-
-  const pending = new Map();
-  global.fetch = (url, options) =>
-    new Promise((resolve) => {
-      const location = new URL(url).searchParams.get('latitude');
-      pending.set(location, { resolve, signal: options.signal, url });
-    });
 
   const manager = new PrayerTimesRequestManager();
   const firstLocation = {
     ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    mode: 'gps',
+    cityKey: '',
+    timeZone: 'Asia/Dhaka',
     lat: 10,
     lon: 20,
   };
   const latestLocation = {
     ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    mode: 'gps',
+    cityKey: '',
+    timeZone: 'America/New_York',
     lat: 30,
     lon: 40,
   };
   const displayed = [];
-  const runRequest = async (settings) => {
-    const { requestId, signal } = manager.begin();
-    const response = await fetchDailyPrayerTimes(
-      settings,
-      new Date('2026-12-02T00:01:00Z'),
-      signal
-    );
-    if (manager.isCurrent(requestId) && response.timings) {
-      displayed.push(response.timings.Fajr);
-    }
-    manager.finish(requestId);
-  };
+  const firstRequest = manager.begin();
+  const firstResult = fetchDailyPrayerTimes(
+    firstLocation,
+    new Date('2026-12-02T00:01:00Z'),
+    firstRequest.signal
+  );
+  const latestRequest = manager.begin();
+  const latestResult = await fetchDailyPrayerTimes(
+    latestLocation,
+    new Date('2026-12-02T00:01:00Z'),
+    latestRequest.signal
+  );
+  const staleResult = await firstResult;
+  if (manager.isCurrent(firstRequest.requestId)) {
+    displayed.push(staleResult.timings.Fajr);
+  }
+  if (manager.isCurrent(latestRequest.requestId)) {
+    displayed.push(latestResult.timings.Fajr);
+  }
 
-  const firstRequest = runRequest(firstLocation);
-  const latestRequest = runRequest(latestLocation);
-  assert.equal(pending.get('10.0000').signal.aborted, true);
-  const latestUrl = new URL(pending.get('30.0000').url);
+  assert.equal(firstRequest.signal.aborted, true);
+  assert.deepEqual(displayed, [latestResult.timings.Fajr]);
   assert.equal(
-    Number(latestUrl.pathname.split('/').pop()),
-    Math.floor(new Date('2026-12-02T00:01:00Z').getTime() / 1000)
+    JSON.parse(storage.get(WAQT_DAILY_CACHE_KEY)).timeZone,
+    'America/New_York'
   );
-  assert.equal(latestUrl.searchParams.get('latitude'), '30.0000');
-  assert.equal(latestUrl.searchParams.get('longitude'), '40.0000');
-  assert.equal(latestUrl.searchParams.get('school'), '1');
+});
 
-  const latestTimings = {
-    Fajr: '05:30',
-    Sunrise: '06:45',
-    Dhuhr: '12:10',
-    Asr: '15:40',
-    Maghrib: '18:00',
-    Isha: '19:20',
+test('local calculation respects timezone, madhab and manual/GPS location switching', () => {
+  const london = {
+    ...DEFAULT_WAQT_LOCATION_SETTINGS,
+    cityKey: 'london',
+    lat: 51.5072,
+    lon: -0.1276,
+    timeZone: 'Europe/London',
   };
-  pending.get('30.0000').resolve(
-    new Response(
-      JSON.stringify({
-        data: {
-          timings: latestTimings,
-          date: { gregorian: { date: '02-12-2026' } },
-          meta: { timezone: 'Etc/UTC' },
-        },
-      })
-    )
+  const gpsLondon = {
+    ...london,
+    mode: 'gps',
+    cityKey: '',
+    timeZone: undefined,
+  };
+  const date = '2026-12-02';
+  const manualTimings = calculateLocalPrayerTimings(
+    london,
+    date,
+    'Europe/London'
   );
-  await latestRequest;
-
-  pending.get('10.0000').resolve(
-    new Response(
-      JSON.stringify({
-        data: {
-          timings: {
-            ...latestTimings,
-            Fajr: '04:00',
-          },
-          date: { gregorian: { date: '02-12-2026' } },
-          meta: { timezone: 'Etc/UTC' },
-        },
-      })
-    )
+  const gpsTimings = calculateLocalPrayerTimings(
+    gpsLondon,
+    date,
+    'Europe/London'
   );
-  await firstRequest;
+  const shafiiTimings = calculateLocalPrayerTimings(
+    { ...london, madhab: 'shafii' },
+    date,
+    'Europe/London'
+  );
+  const clockMinutes = (time) => {
+    const [hour, minute] = time.split(':').map(Number);
+    return hour * 60 + minute;
+  };
 
-  assert.deepEqual(displayed, ['05:30']);
-  const savedCache = JSON.parse(storage.get(WAQT_DAILY_CACHE_KEY));
-  assert.equal(savedCache.signature.startsWith('2026-12-02_'), true);
-  assert.equal(savedCache.signature.includes('_30.0000_40.0000_'), true);
-  assert.equal(savedCache.timeZone, 'Etc/UTC');
+  assert.deepEqual(gpsTimings, manualTimings);
+  assert.ok(clockMinutes(manualTimings.Fajr) < clockMinutes(manualTimings.Sunrise));
+  assert.ok(clockMinutes(manualTimings.Sunrise) < clockMinutes(manualTimings.Dhuhr));
+  assert.ok(clockMinutes(manualTimings.Dhuhr) < clockMinutes(manualTimings.Asr));
+  assert.ok(clockMinutes(manualTimings.Asr) < clockMinutes(manualTimings.Maghrib));
+  assert.ok(clockMinutes(manualTimings.Maghrib) < clockMinutes(manualTimings.Isha));
+  assert.notEqual(manualTimings.Asr, shafiiTimings.Asr);
+});
+
+test('offline Quran search matches Arabic, Bengali, English, and transliteration', () => {
+  const bundle = {
+    number: 1,
+    arabicName: 'الفاتحة',
+    englishName: 'Al-Fatihah',
+    banglaName: 'আল-ফাতিহা',
+    revelationType: 'মাক্কী',
+    numberOfAyahs: 1,
+    ayahs: [
+      {
+        numberInSurah: 1,
+        juz: 1,
+        arabic: 'بِسْمِ اللَّهِ',
+        bangla: 'পরম করুণাময়',
+        english: 'In the name of Allah',
+        transliteration: 'Bismillah',
+      },
+    ],
+  };
+
+  assert.equal(searchSurahBundle(bundle, 'بسم').length, 1);
+  assert.equal(searchSurahBundle(bundle, 'করুণাময়').length, 1);
+  assert.equal(searchSurahBundle(bundle, 'name of allah').length, 1);
+  assert.equal(searchSurahBundle(bundle, 'bismillah').length, 1);
+});
+
+test('cached Surahs produce offline Para bundles without duplicate network downloads', async (t) => {
+  installOfflineTestGlobals(createMemoryCache());
+  const originalDbName = OfflinePackageEngine.DB_NAME;
+  OfflinePackageEngine.DB_NAME = `qadr-para-derive-${Date.now()}`;
+  OfflinePackageEngine.dbPromise = null;
+  t.after(async () => {
+    const db = await OfflinePackageEngine.openDB();
+    db?.close();
+    OfflinePackageEngine.dbPromise = null;
+    OfflinePackageEngine.DB_NAME = originalDbName;
+    OfflinePackageEngine.cachedKeySet.clear();
+  });
+  for (let number = 1; number <= 114; number++) {
+    const surah = {
+      number,
+      arabicName: `سورة ${number}`,
+      englishName: `Surah ${number}`,
+      banglaName: `সূরা ${number}`,
+      revelationType: 'মাক্কী',
+      numberOfAyahs: 2,
+      ayahs: [
+        {
+          numberInSurah: 1,
+          juz: 1,
+          arabic: `আরবি ${number}-1`,
+          bangla: `বাংলা ${number}-1`,
+          english: `English ${number}-1`,
+          transliteration: `Transliteration ${number}-1`,
+        },
+        {
+          numberInSurah: 2,
+          juz: 2,
+          arabic: `আরবি ${number}-2`,
+          bangla: `বাংলা ${number}-2`,
+          english: `English ${number}-2`,
+          transliteration: `Transliteration ${number}-2`,
+        },
+      ],
+    };
+    assert.equal(
+      await OfflinePackageEngine.putQuranRecord(`surah_${number}`, surah),
+      true
+    );
+  }
+  let fetchCount = 0;
+  global.fetch = async () => {
+    fetchCount += 1;
+    return new Response('Unexpected duplicate fetch', { status: 400 });
+  };
+
+  const paraOne = await fetchVerifiedParaBundle(1);
+  const paraTwo = await fetchVerifiedParaBundle(2);
+  assert.equal(paraOne.ayahs.length, 114);
+  assert.equal(paraOne.ayahs[0].number, 1);
+  assert.equal(paraOne.ayahs[1].number, 3);
+  assert.equal(paraTwo.ayahs[0].number, 2);
+  assert.equal(paraTwo.ayahs[0].surahNumber, 1);
+  assert.equal(fetchCount, 0);
+});
+
+test('download checkpoints reconcile against actual IndexedDB Quran records', async () => {
+  installOfflineTestGlobals(createMemoryCache());
+  OfflinePackageEngine.dbPromise = null;
+  const surah = {
+    number: 1,
+    arabicName: 'الفاتحة',
+    englishName: 'Al-Fatihah',
+    banglaName: 'আল-ফাতিহা',
+    revelationType: 'মাক্কী',
+    numberOfAyahs: 1,
+    ayahs: [
+      {
+        numberInSurah: 1,
+        juz: 1,
+        arabic: 'بِسْمِ اللَّهِ',
+        bangla: 'পরম করুণাময়',
+        english: 'In the name of Allah',
+        transliteration: 'Bismillah',
+      },
+    ],
+  };
+  await OfflinePackageEngine.checkpointResource(
+    'quran:surah_1',
+    'Quran',
+    'completed'
+  );
+  await OfflinePackageEngine.reconcileDownloadManifest();
+  let manifest = await OfflinePackageEngine.getDownloadManifest();
+  assert.equal(manifest.find((item) => item.id === 'quran:surah_1').status, 'pending');
+
+  assert.equal(await OfflinePackageEngine.putQuranRecord('surah_1', surah), true);
+  await OfflinePackageEngine.reconcileDownloadManifest();
+  manifest = await OfflinePackageEngine.getDownloadManifest();
+  assert.equal(manifest.find((item) => item.id === 'quran:surah_1').status, 'completed');
 });
 
 test('offline download stages current assets and promotes the shell last', async () => {

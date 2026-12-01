@@ -8,6 +8,8 @@ import { OfflinePackageEngine } from '@/lib/offline-package';
 import {
   fetchSurahMetadataList,
   fetchVerifiedSurahBundle,
+  searchCachedQuran,
+  type QuranSearchResult,
 } from '@/lib/quran-service';
 import { SoundEngine } from '@/lib/sound-engine';
 import type { SurahBundle, SurahMeta } from '@/lib/types';
@@ -40,6 +42,18 @@ export default function SurahsSection() {
     'all'
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [textSearch, setTextSearch] = useState<{
+    query: string;
+    results: QuranSearchResult[];
+    searchedSurahs: number;
+    loading: boolean;
+    error: boolean;
+  }>({ query: '', results: [], searchedSurahs: 0, loading: false, error: false });
+  const [searchTarget, setSearchTarget] = useState<{
+    surahNumber: number;
+    ayahNumber: number;
+  } | null>(null);
+  const query = searchQuery.trim().toLowerCase();
 
   const [reloadTick, setReloadTick] = useState(0);
   const currentKey = activeSurahNumber
@@ -77,6 +91,44 @@ export default function SurahsSection() {
   }, [metadataReloadTick]);
 
   useEffect(() => {
+    if (!mounted || query.length < 3) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setTextSearch({
+        query,
+        results: [],
+        searchedSurahs: 0,
+        loading: true,
+        error: false,
+      });
+      void searchCachedQuran(query, 24, () => !cancelled)
+        .then((result) => {
+          if (!cancelled) {
+            setTextSearch({ query, ...result, loading: false, error: false });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setTextSearch({
+              query,
+              results: [],
+              searchedSurahs: 0,
+              loading: false,
+              error: true,
+            });
+          }
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [mounted, query]);
+
+  useEffect(() => {
     if (!activeSurahNumber) return;
     let cancelled = false;
 
@@ -99,6 +151,26 @@ export default function SurahsSection() {
   }, [activeSurahNumber, appUiLanguage, currentKey, refreshOfflineStats]);
 
   useEffect(() => {
+    if (
+      !searchTarget ||
+      loadingSurah ||
+      !surahBundle ||
+      surahBundle.number !== searchTarget.surahNumber
+    ) {
+      return;
+    }
+    const targetId = `surah-ayah-${searchTarget.surahNumber}-${searchTarget.ayahNumber}`;
+    const timer = setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      setSearchTarget(null);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [loadingSurah, searchTarget, surahBundle]);
+
+  useEffect(() => {
     if (!loadingSurah && surahBundle && pendingScrollAyahId) {
       const timer = setTimeout(() => {
         const el = document.getElementById(pendingScrollAyahId);
@@ -118,7 +190,6 @@ export default function SurahsSection() {
         ? 'qr-theme-parchment'
         : 'qr-theme-emerald';
 
-  const query = searchQuery.trim().toLowerCase();
   const filtered = surahList.filter((s) => {
     if (lengthFilter === 'large' && s.numberOfAyahs <= 20) return false;
     if (lengthFilter === 'short' && s.numberOfAyahs > 20) return false;
@@ -252,6 +323,73 @@ export default function SurahsSection() {
                 }
                 className="qr-search-input w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-400"
               />
+              {query.length >= 3 ? (
+                <div
+                  id="quranFullTextSearchResults"
+                  className="mt-3 space-y-2"
+                  aria-live="polite"
+                >
+                  <p className="text-xs text-slate-300">
+                    {textSearch.query !== query || textSearch.loading
+                      ? isEn
+                        ? 'Searching downloaded Quran text…'
+                        : 'ডাউনলোড করা কুরআনের আয়াতে খোঁজা হচ্ছে…'
+                      : isEn
+                        ? `Full-text search checked ${textSearch.searchedSurahs} downloaded Surahs.`
+                        : `${toBanglaDigits(textSearch.searchedSurahs)}টি ডাউনলোড করা সূরায় পূর্ণ-পাঠ অনুসন্ধান করা হয়েছে।`}
+                  </p>
+                  {textSearch.query === query && textSearch.error ? (
+                    <p className="text-xs text-rose-300">
+                      {isEn
+                        ? 'Downloaded Quran text could not be searched.'
+                        : 'ডাউনলোড করা কুরআনের পাঠ অনুসন্ধান করা যায়নি।'}
+                    </p>
+                  ) : null}
+                  {textSearch.query === query
+                    ? textSearch.results.map((result) => (
+                    <button
+                      type="button"
+                      key={`${result.surahNumber}:${result.ayahNumber}`}
+                      onClick={() => {
+                        setSearchTarget({
+                          surahNumber: result.surahNumber,
+                          ayahNumber: result.ayahNumber,
+                        });
+                        setActiveSurahNumber(result.surahNumber);
+                        SoundEngine.playTap();
+                      }}
+                      className="qr-reader-panel block w-full rounded-xl border border-amber-400/25 bg-black/35 p-3 text-left hover:border-amber-300/50"
+                    >
+                      <span className="block text-xs font-bold text-amber-200">
+                        {result.surahName} · {isEn ? 'Ayah' : 'আয়াত'}{' '}
+                        {toBanglaDigits(result.ayahNumber)}
+                      </span>
+                      <span
+                        lang="ar"
+                        dir="rtl"
+                        className="mt-1 block font-arabic text-lg leading-relaxed text-white"
+                      >
+                        {result.arabic}
+                      </span>
+                      <span className="mt-1 block text-xs leading-relaxed text-slate-200">
+                        {isEn ? result.english : result.bangla}
+                      </span>
+                    </button>
+                      ))
+                    : null}
+                  {!textSearch.loading &&
+                  textSearch.query === query &&
+                  !textSearch.error &&
+                  textSearch.searchedSurahs > 0 &&
+                  textSearch.results.length === 0 ? (
+                    <p className="text-xs text-slate-400">
+                      {isEn
+                        ? 'No matching downloaded ayah found.'
+                        : 'ডাউনলোড করা সূরায় মিল পাওয়া যায়নি।'}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
         ) : null}
