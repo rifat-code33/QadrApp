@@ -47,6 +47,10 @@ const {
 const { calculateLocalPrayerTimings } = require('../lib/prayer-calculator.ts');
 const { WAQT_DAILY_CACHE_KEY } = require('../lib/constants.ts');
 const {
+  loadGuestProfileName,
+  saveGuestProfileName,
+} = require('../lib/guest-profile.ts');
+const {
   OFFLINE_SHELL_CACHE_NAME,
   OfflinePackageEngine,
 } = require('../lib/offline-package.ts');
@@ -154,6 +158,42 @@ function createBackupPayload(appState = createInitialAppState()) {
 }
 
 test.afterEach(restoreGlobals);
+
+test('guest profile completion persists only after a non-empty name is saved', () => {
+  const values = new Map();
+  global.window = {
+    localStorage: {
+      getItem(key) {
+        return values.get(key) ?? null;
+      },
+      setItem(key, value) {
+        values.set(key, value);
+      },
+    },
+  };
+
+  assert.equal(saveGuestProfileName('  Rifat  '), 'Rifat');
+  assert.equal(loadGuestProfileName(), 'Rifat');
+  assert.equal(saveGuestProfileName('   '), null);
+  assert.equal(loadGuestProfileName(), 'Rifat');
+
+  global.window.localStorage.setItem = () => {
+    throw new Error('storage is full');
+  };
+  assert.equal(saveGuestProfileName('New name'), null);
+  assert.equal(loadGuestProfileName(), 'Rifat');
+  global.window.localStorage.setItem = () => {};
+  assert.equal(saveGuestProfileName('Unsaved name'), null);
+  assert.equal(loadGuestProfileName(), 'Rifat');
+
+  const authSource = fs.readFileSync(
+    path.join(__dirname, '..', 'components', 'sections', 'AuthSection.tsx'),
+    'utf8'
+  );
+  assert.match(authSource, /✓ Completed/);
+  assert.match(authSource, /✓ সম্পন্ন/);
+  assert.match(authSource, /if \(saveGuestName\(nameInput\)\) setDraftName\(null\)/);
+});
 
 test('auto-Qada transitions create one entry per overdue prayer', () => {
   const state = createInitialAppState();
@@ -782,6 +822,102 @@ test('asset refresh reuses valid active-cache images and assets across deploymen
   await OfflinePackageEngine.commitAppAssetStage();
 });
 
+test('offline download reuses service-worker assets and fetches only missing or corrupt resources', async (t) => {
+  const html =
+    '<html><body><script src="/_next/static/chunks/current.js"></script></body></html>';
+  const serviceWorkerCache = createMemoryCache([
+    ['/', new Response(html, { headers: { 'content-type': 'text/html' } })],
+    ...OfflinePackageEngine.APP_ASSET_URLS.filter((url) => url !== '/').map(
+      (url) => [
+        url,
+        url === '/images/male-ruku.jpg'
+          ? new Response('', { headers: { 'content-type': 'image/jpeg' } })
+          : responseForAsset(url, `cached:${url}`),
+      ]
+    ),
+    [
+      '/_next/static/chunks/current.js',
+      responseForAsset('/current.js', 'cached-current-js'),
+    ],
+  ]);
+  const activeCache = createMemoryCache();
+  const cacheBuckets = installOfflineTestGlobals(activeCache);
+  cacheBuckets.set(OFFLINE_SHELL_CACHE_NAME, serviceWorkerCache);
+  const originalDbName = OfflinePackageEngine.DB_NAME;
+  OfflinePackageEngine.DB_NAME = `qadr-shell-cache-${Date.now()}`;
+  OfflinePackageEngine.dbPromise = null;
+  t.after(async () => {
+    const db = await OfflinePackageEngine.openDB();
+    db?.close();
+    OfflinePackageEngine.dbPromise = null;
+    OfflinePackageEngine.DB_NAME = originalDbName;
+    OfflinePackageEngine.cachedKeySet.clear();
+  });
+  global.document = { documentElement: { outerHTML: html } };
+  await OfflinePackageEngine.syncIndexFromStorage();
+  assert.equal(
+    OfflinePackageEngine.cachedAssetsCount,
+    OfflinePackageEngine.expectedAssetsCount - 1
+  );
+  const requestedPaths = [];
+  global.fetch = async (url) => {
+    const pathname = new URL(url, 'https://qadr.test').pathname;
+    requestedPaths.push(pathname);
+    if (pathname === '/') {
+      return new Response(html, {
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    return responseForAsset(pathname, `fresh:${pathname}`);
+  };
+
+  await OfflinePackageEngine.preCacheAppAssets();
+  assert.deepEqual(requestedPaths, ['/', '/images/male-ruku.jpg']);
+  assert.equal(
+    OfflinePackageEngine.cachedAssetsCount,
+    OfflinePackageEngine.expectedAssetsCount
+  );
+  await OfflinePackageEngine.commitAppAssetStage();
+
+  await activeCache.delete('/images/male-ruku.jpg');
+  await serviceWorkerCache.delete('/images/male-ruku.jpg');
+  requestedPaths.length = 0;
+  global.fetch = async (url) => {
+    const pathname = new URL(url, 'https://qadr.test').pathname;
+    requestedPaths.push(pathname);
+    if (pathname === '/') {
+      return new Response(html, {
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    if (pathname === '/images/male-ruku.jpg') {
+      return responseForAsset(pathname, `restored:${pathname}`);
+    }
+    throw new Error(`Unexpected repeat asset request: ${pathname}`);
+  };
+  await OfflinePackageEngine.preCacheAppAssets();
+  assert.deepEqual(requestedPaths, ['/', '/images/male-ruku.jpg']);
+  assert.equal(
+    OfflinePackageEngine.cachedAssetsCount,
+    OfflinePackageEngine.expectedAssetsCount
+  );
+  await OfflinePackageEngine.commitAppAssetStage();
+
+  requestedPaths.length = 0;
+  global.fetch = async (url) => {
+    const pathname = new URL(url, 'https://qadr.test').pathname;
+    requestedPaths.push(pathname);
+    if (pathname === '/') {
+      return new Response(html, {
+        headers: { 'content-type': 'text/html' },
+      });
+    }
+    throw new Error(`Unexpected repeated asset request: ${pathname}`);
+  };
+  await OfflinePackageEngine.preCacheAppAssets();
+  assert.deepEqual(requestedPaths, ['/']);
+});
+
 test('verified package progress and manifest survive repeated storage rehydration', async (t) => {
   installOfflineTestGlobals(createMemoryCache());
   const originalDbName = OfflinePackageEngine.DB_NAME;
@@ -913,7 +1049,7 @@ test('verified package progress and manifest survive repeated storage rehydratio
     'completed'
   );
 
-  for (let reopen = 0; reopen < 2; reopen++) {
+  for (let reopen = 0; reopen < 5; reopen++) {
     await OfflinePackageEngine.syncIndexFromStorage();
     await OfflinePackageEngine.initializeDownloadManifest();
     assert.equal(await verifyCompleteQuranPackage(), true);

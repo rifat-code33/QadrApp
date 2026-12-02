@@ -65,6 +65,10 @@ import {
   saveQuranNotesMap,
   saveQuranReaderPrefs,
 } from './quran-service';
+import {
+  loadGuestProfileName,
+  saveGuestProfileName,
+} from './guest-profile';
 import { SoundEngine } from './sound-engine';
 import type {
   AppState,
@@ -92,7 +96,6 @@ import {
   isValidDateKey,
   makeAyahRefKey,
   safeLocalStorageGet,
-  safeLocalStorageRemove,
   safeLocalStorageSet,
   toBanglaDigits,
 } from './utils';
@@ -136,7 +139,7 @@ interface QadrContextValue {
   showToast: (title: string, subtitle?: string) => void;
   openCorrectionModal: (cfg: CorrectionModalConfig) => void;
   closeCorrectionModal: () => void;
-  saveGuestName: (rawName: string) => void;
+  saveGuestName: (rawName: string) => boolean;
   continueAsGuest: (typedName?: string) => void;
   markWaqtStatus: (waqtId: WaqtId, newStatus: 'ada' | 'qada') => void;
   undoWaqtStatus: (waqtId: WaqtId) => void;
@@ -817,7 +820,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       applySectionCssVars(loaded.activeSection);
 
       // 3. Load Guest Name, Location Settings, Quran Prefs/Bookmarks/Notes/LastRead
-      setGuestName((safeLocalStorageGet(GUEST_NAME_STORAGE_KEY) || '').trim());
+      setGuestName(loadGuestProfileName());
 
       const locSettings = loadWaqtLocationSettings();
       setWaqtLocationSettingsState(locSettings);
@@ -1008,12 +1011,27 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
   const saveGuestName = useCallback(
     (rawNameInput: string) => {
       const rawName = rawNameInput.trim();
-      if (rawName) {
-        safeLocalStorageSet(GUEST_NAME_STORAGE_KEY, rawName);
-      } else {
-        safeLocalStorageRemove(GUEST_NAME_STORAGE_KEY);
+      if (!rawName) {
+        showToast(
+          langRef.current === 'en'
+            ? 'Name cannot be empty'
+            : 'নাম খালি রাখা যাবে না'
+        );
+        return false;
       }
-      setGuestName(rawName);
+      const savedName = saveGuestProfileName(rawName);
+      if (!savedName) {
+        showToast(
+          langRef.current === 'en'
+            ? 'Profile could not be saved'
+            : 'প্রোফাইল সংরক্ষণ করা যায়নি',
+          langRef.current === 'en'
+            ? 'Check available browser storage and try again.'
+            : 'ব্রাউজারের স্টোরেজ যাচাই করে আবার চেষ্টা করুন।'
+        );
+        return false;
+      }
+      setGuestName(savedName);
 
       const cur = appStateRef.current;
       if (!cur.user || cur.user.isGuest) {
@@ -1021,7 +1039,7 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
           ...cur,
           user: {
             ...(cur.user || {}),
-            name: rawName || 'গেস্ট ইউজার',
+            name: savedName,
             age: '',
             contact: '',
             verified: false,
@@ -1032,9 +1050,10 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
 
       SoundEngine.playSuccess();
       showToast(
-        rawName ? '✓ গেস্ট নাম সেভ হয়েছে' : '↩ ডিফল্ট গেস্ট নাম সেট হয়েছে',
-        rawName ? `স্বাগতম, ${rawName}` : 'গেস্ট ইউজার'
+        '✓ গেস্ট নাম সেভ হয়েছে',
+        `স্বাগতম, ${savedName}`
       );
+      return true;
     },
     [persistAppState, showToast]
   );
@@ -1044,9 +1063,20 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       const trimmed = (typedName ?? '').trim();
       let effectiveName = guestName;
       if (trimmed) {
-        safeLocalStorageSet(GUEST_NAME_STORAGE_KEY, trimmed);
-        setGuestName(trimmed);
-        effectiveName = trimmed;
+        const savedName = saveGuestProfileName(trimmed);
+        if (savedName) {
+          setGuestName(savedName);
+          effectiveName = savedName;
+        } else {
+          showToast(
+            langRef.current === 'en'
+              ? 'Profile could not be saved'
+              : 'প্রোফাইল সংরক্ষণ করা যায়নি',
+            langRef.current === 'en'
+              ? 'You can still continue as a guest without a saved name.'
+              : 'নাম সংরক্ষণ না করেও গেস্ট হিসেবে চালিয়ে যেতে পারবেন।'
+          );
+        }
       }
       const guestDisplayName = effectiveName || 'গেস্ট ইউজার';
       persistAppState({

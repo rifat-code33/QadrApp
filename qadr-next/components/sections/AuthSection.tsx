@@ -7,6 +7,9 @@ export default function AuthSection() {
   const { isEn, guestName, saveGuestName, continueAsGuest } = useQadr();
   const [draftName, setDraftName] = useState<string | null>(null);
   const nameInput = draftName ?? guestName;
+  const isProfileCompleted =
+    Boolean(guestName) &&
+    (draftName === null || draftName.trim() === guestName);
 
   return (
     <section id="sec-auth" className="app-section section-fade-in space-y-6">
@@ -55,12 +58,12 @@ export default function AuthSection() {
                   ? '👤 Save Your Name (Optional)'
                   : '👤 আপনার নাম সেভ করুন (ঐচ্ছিক)'}
               </label>
-              {guestName ? (
+              {isProfileCompleted ? (
                 <span
                   id="guestSavedStatusBadge"
                   className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 font-semibold"
                 >
-                  {isEn ? '✓ Saved' : '✓ সংরক্ষিত'}
+                  {isEn ? '✓ Completed' : '✓ সম্পন্ন'}
                 </span>
               ) : null}
             </div>
@@ -78,8 +81,7 @@ export default function AuthSection() {
               <button
                 type="button"
                 onClick={() => {
-                  saveGuestName(nameInput);
-                  setDraftName(null);
+                  if (saveGuestName(nameInput)) setDraftName(null);
                 }}
                 className="btn-bubble shrink-0 px-4 py-2.5 rounded-xl bg-linear-to-r from-cyan-500 to-emerald-500 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md"
               >

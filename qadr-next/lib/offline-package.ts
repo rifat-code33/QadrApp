@@ -88,15 +88,10 @@ async function isValidAssetResponse(
 
   const contentLength = response.headers.get('content-length');
   if (contentLength !== null && Number(contentLength) <= 0) return false;
-  const reader = response.clone().body?.getReader();
-  if (!reader) return false;
   try {
-    const firstChunk = await reader.read();
-    return !firstChunk.done && Boolean(firstChunk.value?.byteLength);
+    return (await response.clone().arrayBuffer()).byteLength > 0;
   } catch {
     return false;
-  } finally {
-    void reader.cancel().catch(() => {});
   }
 }
 
@@ -380,10 +375,12 @@ class OfflinePackageEngineClass {
     try {
       const active = await caches.open(this.ASSET_CACHE_BUCKET);
       const staged = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+      const serviceWorkerCache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
       return Boolean(
         await findValidCachedAsset(url, [
           await staged.match(url),
           await active.match(url),
+          await serviceWorkerCache.match(url),
         ])
       );
     } catch {
@@ -453,11 +450,13 @@ class OfflinePackageEngineClass {
       const staticAssets = getNextStaticAssetUrls(currentHtml);
       const cache = await caches.open(this.ASSET_CACHE_BUCKET);
       const stagedCache = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+      const serviceWorkerCache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
       const cssAssets: string[][] = [];
       for (const url of staticAssets.filter(isCssAsset)) {
         const response = await findValidCachedAsset(url, [
           await stagedCache.match(url),
           await cache.match(url),
+          await serviceWorkerCache.match(url),
         ]);
         cssAssets.push(
           response ? getCssStaticAssetUrls(await response.clone().text()) : []
@@ -560,6 +559,7 @@ class OfflinePackageEngineClass {
       try {
         const cache = await caches.open(this.ASSET_CACHE_BUCKET);
         const stagedCache = await caches.open(INSTALL_ASSET_CACHE_BUCKET);
+        const serviceWorkerCache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
         const stagedKeys = await stagedCache.keys();
         this.assetsPendingPromotion = stagedKeys.length > 0;
         const pageHtml = document.documentElement?.outerHTML || '';
@@ -567,11 +567,14 @@ class OfflinePackageEngineClass {
         const hasCurrentPageAssets = pageStaticAssets.length > 0;
         const stagedShell = await stagedCache.match('/');
         const activeShell = await cache.match('/');
+        const serviceWorkerShell = await serviceWorkerCache.match('/');
         const shell = (await isValidAssetResponse('/', stagedShell))
           ? stagedShell
           : (await isValidAssetResponse('/', activeShell))
             ? activeShell
-            : undefined;
+            : (await isValidAssetResponse('/', serviceWorkerShell))
+              ? serviceWorkerShell
+              : undefined;
         const cachedStaticAssets = shell
           ? getNextStaticAssetUrls(await shell.clone().text())
           : [];
@@ -583,6 +586,7 @@ class OfflinePackageEngineClass {
           const response = await findValidCachedAsset(url, [
             await stagedCache.match(url),
             await cache.match(url),
+            await serviceWorkerCache.match(url),
           ]);
           cssAssets.push(
             response ? getCssStaticAssetUrls(await response.clone().text()) : []
@@ -884,15 +888,18 @@ class OfflinePackageEngineClass {
         if (stagedResponse) await cache.delete(url);
 
         const activeResponse = await activeCache.match(url);
-        if (
-          activeResponse &&
-          (await isValidAssetResponse(url, activeResponse))
-        ) {
-          await cache.put(url, activeResponse.clone());
-          await addCssDependencies(url, activeResponse);
+        const serviceWorkerCache = await caches.open(OFFLINE_SHELL_CACHE_NAME);
+        const serviceWorkerResponse = await serviceWorkerCache.match(url);
+        const reusableResponse = await findValidCachedAsset(url, [
+          activeResponse,
+          serviceWorkerResponse,
+        ]);
+        if (reusableResponse) {
+          await cache.put(url, reusableResponse.clone());
+          await addCssDependencies(url, reusableResponse);
           this.cachedAssetsCount += 1;
           const byteLength = Number(
-            activeResponse!.headers.get('content-length')
+            reusableResponse.headers.get('content-length')
           );
           await this.checkpointResource(
             resourceId,

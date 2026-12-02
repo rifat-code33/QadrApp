@@ -287,13 +287,13 @@ export function MobileHeader() {
             size={36}
             className="h-9 w-9 shrink-0 rounded-xl border border-white/15 object-cover"
           />
-          <div className="truncate">
-            <span className="font-arabic text-xl font-bold block leading-none dynamic-title-glow">
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="font-arabic block truncate text-xl font-bold leading-tight dynamic-title-glow">
               Qadr (ক্বদর)
             </span>
             <span
               id="mobileUserSubtitle"
-              className="text-[11px] text-slate-400 truncate block"
+              className="block max-w-full break-words text-xs leading-relaxed text-slate-300"
             >
               {u.isGuest
                 ? guestName
