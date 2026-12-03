@@ -2,6 +2,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+html:has(.qadr-splash),
+body:has(.qadr-splash) {
+  overflow: hidden;
+}
+
 .qadr-splash {
   position: fixed;
   inset: 0;
@@ -171,10 +176,26 @@
 }
 
 @media (max-width: 640px) {
+  .qadr-splash {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 100dvh;
+    padding-block: max(1rem, env(safe-area-inset-top)) 0;
+    overscroll-behavior: none;
+  }
+
   .qadr-splash__logo {
-    top: 43%;
-    width: min(94vw, 46rem);
-    height: min(72dvh, 44rem);
+    top: 42%;
+    width: min(94vw, 26rem, calc(100dvh - 12rem));
+    height: auto;
+    max-height: calc(100dvh - 12rem);
+    aspect-ratio: 1;
+  }
+
+  .qadr-splash__loader {
+    width: min(15rem, 68vw);
+    margin-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem));
   }
 }
 

@@ -1,6 +1,6 @@
-const SHELL_CACHE = 'salah-qada-offline-v2';
-const RUNTIME_CACHE = 'salah-qada-runtime-v1';
-const INSTALL_CACHE = 'salah-qada-offline-install-v2';
+const SHELL_CACHE = 'salah-qada-offline-v3';
+const RUNTIME_CACHE = 'salah-qada-runtime-v2';
+const INSTALL_CACHE = 'salah-qada-offline-install-v3';
 const PACKAGE_ASSET_CACHE = 'salah-qada-full-pkg-v1';
 const APP_SHELL_URLS = [
   '/',
@@ -10,9 +10,9 @@ const APP_SHELL_URLS = [
   '/images/salah-image-fallback.svg',
 ];
 const ACTIVE_CACHE_VERSIONS = {
-  offline: 2,
-  runtime: 1,
-  'offline-install': 2,
+  offline: 3,
+  runtime: 2,
+  'offline-install': 3,
 };
 const OWNED_VERSIONED_CACHE =
   /^salah-qada-(offline-install|offline|runtime)-v(\d+)$/;
@@ -196,11 +196,17 @@ self.addEventListener('fetch', (event) => {
           const packageCache = await caches.open(PACKAGE_ASSET_CACHE);
           const shellCache = await caches.open(SHELL_CACHE);
           const runtimeCache = await caches.open(RUNTIME_CACHE);
-          const cachedResponses = [
-            await packageCache.match(request),
-            await shellCache.match(request),
-            await runtimeCache.match(request),
-          ];
+          const cachedResponses =
+            url.pathname === '/manifest.json'
+              ? [
+                  await shellCache.match(request),
+                  await runtimeCache.match(request),
+                ]
+              : [
+                  await packageCache.match(request),
+                  await shellCache.match(request),
+                  await runtimeCache.match(request),
+                ];
           for (const cached of cachedResponses) {
             if (!cached) continue;
             if (

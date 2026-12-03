@@ -11,6 +11,21 @@ export default function SplashScreen({ ready }: SplashScreenProps) {
   const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
+    if (hidden) return;
+
+    const root = document.documentElement;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    root.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      root.style.overflow = previousRootOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
+  }, [hidden]);
+
+  useEffect(() => {
     if (!ready) return;
 
     const reduceMotion =

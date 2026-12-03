@@ -720,6 +720,19 @@ test('all local feature images are packaged and the logo bypasses Next image opt
     'utf8'
   );
   assert.match(splashSource, /app-logo-splash\.webp/);
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'public', 'manifest.json'), 'utf8')
+  );
+  assert.equal(manifest.background_color, '#091b32');
+  assert.equal(manifest.theme_color, '#091b32');
+  assert.ok(
+    manifest.icons.some(
+      (icon) =>
+        icon.src === '/images/app-logo-splash.webp' &&
+        icon.sizes === '1024x1024'
+    )
+  );
 });
 
 test('asset refresh reuses valid active-cache images and assets across deployments', async () => {
@@ -1318,11 +1331,15 @@ test('service worker cleanup only removes older owned cache versions', async () 
     'salah-qada-offline-v1',
     'salah-qada-offline-v2',
     'salah-qada-offline-v3',
+    'salah-qada-offline-v4',
     'salah-qada-runtime-v0',
     'salah-qada-runtime-v1',
     'salah-qada-runtime-v2',
+    'salah-qada-runtime-v3',
     'salah-qada-offline-install-v1',
     'salah-qada-offline-install-v2',
+    'salah-qada-offline-install-v3',
+    'salah-qada-offline-install-v4',
     'salah-qada-full-pkg-v1',
     'salah-qada-full-pkg-staging-v1',
     'salah-qada-feature-cache-v1',
@@ -1369,8 +1386,11 @@ test('service worker cleanup only removes older owned cache versions', async () 
 
   assert.deepEqual(deleted, [
     'salah-qada-offline-v1',
+    'salah-qada-offline-v2',
     'salah-qada-runtime-v0',
+    'salah-qada-runtime-v1',
     'salah-qada-offline-install-v1',
+    'salah-qada-offline-install-v2',
   ]);
   assert.equal(claimed, true);
 });
@@ -1444,7 +1464,7 @@ test('service worker stages updates before promoting the active offline shell', 
     ).text(),
     freshShell
   );
-  assert.equal(cacheBuckets.has('salah-qada-offline-install-v2'), false);
+  assert.equal(cacheBuckets.has('salah-qada-offline-install-v3'), false);
 });
 
 test('failed service worker installation leaves the active shell untouched', async () => {
@@ -1500,7 +1520,7 @@ test('failed service worker installation leaves the active shell untouched', asy
     ).text(),
     oldShell
   );
-  assert.equal(cacheBuckets.has('salah-qada-offline-install-v2'), false);
+  assert.equal(cacheBuckets.has('salah-qada-offline-install-v3'), false);
 });
 
 test('service worker serves the cached shell after a navigation network failure', async () => {
@@ -1717,4 +1737,62 @@ test('service worker serves every package image without a network connection', a
     );
   }
   assert.equal(networkRequests, 0);
+});
+
+test('service worker does not prefer a stale package manifest over the new shell', async () => {
+  const listeners = new Map();
+  const manifests = {
+    'salah-qada-full-pkg-v1': responseForAsset(
+      '/manifest.json',
+      JSON.stringify({ source: 'stale-package' })
+    ),
+    'salah-qada-offline-v3': responseForAsset(
+      '/manifest.json',
+      JSON.stringify({ source: 'current-shell' })
+    ),
+  };
+  const self = {
+    location: { origin: 'https://qadr.test' },
+    clients: { async claim() {} },
+    addEventListener(name, callback) {
+      listeners.set(name, callback);
+    },
+  };
+  const source = fs.readFileSync(
+    path.join(__dirname, '..', 'public', 'sw.js'),
+    'utf8'
+  );
+  vm.runInNewContext(source, {
+    self,
+    caches: {
+      async open(name) {
+        return {
+          async match(request) {
+            return new URL(request.url).pathname === '/manifest.json'
+              ? manifests[name]?.clone()
+              : undefined;
+          },
+        };
+      },
+    },
+    fetch: async () => {
+      throw new Error('The promoted shell should satisfy this request.');
+    },
+    URL,
+    Request,
+    Response,
+    console: { warn() {}, error() {} },
+  });
+
+  let responsePromise;
+  listeners.get('fetch')({
+    request: new Request('https://qadr.test/manifest.json'),
+    respondWith(promise) {
+      responsePromise = promise;
+    },
+  });
+
+  assert.deepEqual(await (await responsePromise).json(), {
+    source: 'current-shell',
+  });
 });

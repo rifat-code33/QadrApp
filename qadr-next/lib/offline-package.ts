@@ -2,7 +2,7 @@ import { QURAN_CACHE_PREFIX } from './constants';
 import type { OfflineProgressStats } from './types';
 import { safeLocalStorageSet } from './utils';
 
-export const OFFLINE_SHELL_CACHE_NAME = 'salah-qada-offline-v2';
+export const OFFLINE_SHELL_CACHE_NAME = 'salah-qada-offline-v3';
 const INSTALL_ASSET_CACHE_BUCKET = 'salah-qada-full-pkg-staging-v1';
 const DOWNLOAD_MANIFEST_STORE = 'offline_download_manifest';
 const PACKAGE_VERSION = 'offline-package-v3';

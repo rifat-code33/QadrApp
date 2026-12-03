@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import {
   Amiri,
   Amiri_Quran,
@@ -88,6 +88,13 @@ export const metadata: Metadata = {
     apple: '/images/app-logo.jpg',
   },
   manifest: '/manifest.json',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#091b32',
 };
 
 export default function RootLayout({

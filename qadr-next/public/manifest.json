@@ -5,12 +5,13 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#090a0f",
-  "theme_color": "#090a0f",
+  "background_color": "#091b32",
+  "theme_color": "#091b32",
   "icons": [
     {
-      "src": "/images/app-logo.jpg",
-      "type": "image/jpeg",
+      "src": "/images/app-logo-splash.webp",
+      "sizes": "1024x1024",
+      "type": "image/webp",
       "purpose": "any"
     }
   ]

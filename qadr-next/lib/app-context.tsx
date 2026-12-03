@@ -734,8 +734,24 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
     let disposed = false;
     let timer: ReturnType<typeof setInterval> | null = null;
 
+    const checkServiceWorkerUpdate = (
+      registration?: ServiceWorkerRegistration
+    ) => {
+      if (!('serviceWorker' in navigator) || navigator.onLine === false) return;
+
+      void (registration
+        ? Promise.resolve(registration)
+        : navigator.serviceWorker.getRegistration('/')
+      )
+        .then((currentRegistration) => currentRegistration?.update())
+        .catch((error: unknown) => {
+          console.error('Service worker update check failed:', error);
+        });
+    };
+
     const handleOnline = () => {
       setIsOnline(true);
+      checkServiceWorkerUpdate();
       refreshOfflineStats();
       void refreshDailyPrayerTimesFromApi();
       if (!OfflinePackageEngine.getProgressStats().isComplete) {
@@ -842,9 +858,14 @@ export function QadrProvider({ children }: { children: React.ReactNode }) {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker
           .getRegistration('/')
-          .then((registration) =>
-            registration || navigator.serviceWorker.register('/sw.js')
-          )
+          .then((registration) => {
+            if (!registration) {
+              return navigator.serviceWorker.register('/sw.js');
+            }
+
+            checkServiceWorkerUpdate(registration);
+            return registration;
+          })
           .catch((error: unknown) => {
             console.error('Service worker registration failed:', error);
           });
