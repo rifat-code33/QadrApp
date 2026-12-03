@@ -6,6 +6,7 @@ const APP_SHELL_URLS = [
   '/',
   '/manifest.json',
   '/images/app-logo.jpg',
+  '/images/app-logo-splash.webp',
   '/images/salah-image-fallback.svg',
 ];
 const ACTIVE_CACHE_VERSIONS = {

@@ -102,17 +102,19 @@ function responseForAsset(url, body) {
   const pathname = new URL(url, 'https://qadr.test').pathname;
   const contentType = pathname.endsWith('.jpg')
     ? 'image/jpeg'
-    : pathname.endsWith('.svg')
-      ? 'image/svg+xml'
-      : pathname.endsWith('.css')
-        ? 'text/css'
-        : pathname.endsWith('.js')
-          ? 'text/javascript'
-          : pathname.endsWith('.json')
-            ? 'application/json'
-            : pathname.endsWith('.woff2')
-              ? 'font/woff2'
-              : 'text/plain';
+    : pathname.endsWith('.webp')
+      ? 'image/webp'
+      : pathname.endsWith('.svg')
+        ? 'image/svg+xml'
+        : pathname.endsWith('.css')
+          ? 'text/css'
+          : pathname.endsWith('.js')
+            ? 'text/javascript'
+            : pathname.endsWith('.json')
+              ? 'application/json'
+              : pathname.endsWith('.woff2')
+                ? 'font/woff2'
+                : 'text/plain';
   return new Response(body, {
     headers: { 'content-type': contentType },
   });
@@ -688,6 +690,7 @@ test('cached Surahs produce offline Para bundles without duplicate network downl
 test('all local feature images are packaged and the logo bypasses Next image optimization', () => {
   const expectedImages = [
     '/images/app-logo.jpg',
+    '/images/app-logo-splash.webp',
     '/images/salah-image-fallback.svg',
     ...['male', 'female'].flatMap((gender) =>
       ['takbir', 'qiyam', 'ruku', 'sajdah', 'tashahhud'].map(
@@ -712,6 +715,11 @@ test('all local feature images are packaged and the logo bypasses Next image opt
     'utf8'
   );
   assert.match(sidebarSource, /unoptimized/);
+  const splashSource = fs.readFileSync(
+    path.join(__dirname, '..', 'components', 'SplashScreen.tsx'),
+    'utf8'
+  );
+  assert.match(splashSource, /app-logo-splash\.webp/);
 });
 
 test('asset refresh reuses valid active-cache images and assets across deployments', async () => {

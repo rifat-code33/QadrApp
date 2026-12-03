@@ -41,7 +41,7 @@ export default function SplashScreen({ ready }: SplashScreenProps) {
 
       <div className="qadr-splash__logo">
         <Image
-          src="/images/app-logo.jpg"
+          src="/images/app-logo-splash.webp"
           alt="Qadr"
           fill
           priority

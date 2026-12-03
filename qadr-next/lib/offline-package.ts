@@ -190,6 +190,7 @@ class OfflinePackageEngineClass {
     '/manifest.json',
     '/sw.js',
     '/images/app-logo.jpg',
+    '/images/app-logo-splash.webp',
     '/images/salah-image-fallback.svg',
     '/images/male-takbir.jpg',
     '/images/male-qiyam.jpg',
