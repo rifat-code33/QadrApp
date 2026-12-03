@@ -17,6 +17,7 @@ import QuranParaSection from './sections/QuranParaSection';
 import SettingsSection from './sections/SettingsSection';
 import SurahsSection from './sections/SurahsSection';
 import TasbihSection from './sections/TasbihSection';
+import SplashScreen from './SplashScreen';
 
 function QadrShell() {
   const { appState } = useQadr();
@@ -79,7 +80,13 @@ function QadrShell() {
 export default function QadrApp() {
   return (
     <QadrProvider>
+      <SplashGate />
       <QadrShell />
     </QadrProvider>
   );
+}
+
+function SplashGate() {
+  const { mounted } = useQadr();
+  return <SplashScreen ready={mounted} />;
 }

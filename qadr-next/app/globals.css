@@ -2,6 +2,200 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+.qadr-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  padding:
+    max(1.25rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right))
+    max(1.25rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  background:
+    radial-gradient(circle at 50% 44%, rgba(212, 175, 55, 0.12), transparent 28%),
+    linear-gradient(145deg, #07162d 0%, #0a1d38 52%, #050e20 100%);
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 420ms;
+}
+
+.qadr-splash::before,
+.qadr-splash::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(38vw, 22rem);
+  aspect-ratio: 1;
+  border: 1px solid rgba(212, 175, 55, 0.09);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.qadr-splash::before {
+  top: -24%;
+  left: -12%;
+}
+
+.qadr-splash::after {
+  right: -14%;
+  bottom: -27%;
+}
+
+.qadr-splash--leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.qadr-splash__glow {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(86vw, 52rem);
+  height: min(86vw, 52rem);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(212, 175, 55, 0.10), transparent 58%);
+  pointer-events: none;
+}
+
+.qadr-splash__logo {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(92vw, 68vh, 47rem);
+  height: min(82dvh, 47rem);
+  max-height: calc(100dvh - 10rem);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1.25rem 2.5rem rgba(0, 0, 0, 0.42));
+  animation: qadrSplashArrival 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.qadr-splash__image {
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0.5rem;
+}
+
+.qadr-splash__loader {
+  grid-row: 2;
+  width: min(18rem, 62vw);
+  margin-bottom: max(1.5rem, calc(env(safe-area-inset-bottom) + 0.75rem));
+  text-align: center;
+}
+
+.qadr-splash__loader-line {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.15);
+  box-shadow: 0 0 14px rgba(212, 175, 55, 0.12);
+}
+
+.qadr-splash__loader-line span {
+  position: absolute;
+  inset-block: 0;
+  width: 38%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #f2d27a 45%, #d4af37 100%);
+  box-shadow: 0 0 12px rgba(242, 210, 122, 0.82);
+  animation: qadrSplashLoading 1.35s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.qadr-splash__loader p {
+  margin: 0.65rem 0 0;
+  color: rgba(248, 250, 252, 0.72);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+
+.qadr-splash__ornament {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  width: min(70vw, 18rem);
+  transform: translateX(-50%);
+  color: rgba(212, 175, 55, 0.48);
+  text-align: center;
+  font-family: var(--font-arabic);
+  letter-spacing: 0.25em;
+  pointer-events: none;
+}
+
+.qadr-splash__ornament span {
+  display: inline-block;
+  width: 2.5rem;
+  height: 1px;
+  margin: 0 0.5rem 0.35rem;
+  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.55), transparent);
+}
+
+.qadr-splash__ornament--top {
+  top: max(1.25rem, env(safe-area-inset-top));
+  font-size: 0.7rem;
+}
+
+.qadr-splash__ornament--bottom {
+  display: none;
+}
+
+@keyframes qadrSplashArrival {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes qadrSplashLoading {
+  0% {
+    left: -42%;
+  }
+  100% {
+    left: 104%;
+  }
+}
+
+@media (max-width: 640px) {
+  .qadr-splash__logo {
+    top: 43%;
+    width: min(94vw, 46rem);
+    height: min(72dvh, 44rem);
+  }
+}
+
+@media (min-height: 900px) and (min-width: 768px) {
+  .qadr-splash__logo {
+    width: min(72vw, 50rem);
+    height: min(78dvh, 50rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qadr-splash,
+  .qadr-splash__logo,
+  .qadr-splash__loader-line span {
+    animation: none;
+    transition-duration: 0.01ms;
+  }
+
+  .qadr-splash__loader-line span {
+    left: 31%;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-hind-siliguri), var(--font-plus-jakarta), "Hind Siliguri", "Plus Jakarta Sans", sans-serif;
   --font-serifBn: var(--font-noto-serif-bn), var(--font-hind-siliguri), "Noto Serif Bengali", "Hind Siliguri", serif;
